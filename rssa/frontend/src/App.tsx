@@ -1,4 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { authApi, setUnauthorizedHandler } from './api';
+import LoginPage from './components/LoginPage';
 import { useBootstrap, useFreshnessLod, usePassesQuery, usePlayback, useTracks } from './hooks';
 import { useStore } from './store';
 import FiltersPanel from './components/FiltersPanel';
@@ -8,7 +10,36 @@ import ResultsPanel from './components/ResultsPanel';
 import Timeline from './components/Timeline';
 import TopBar from './components/TopBar';
 
+/** Auth gate: the console only mounts (and starts fetching) once signed in. */
 export default function App() {
+  const auth = useStore((s) => s.auth);
+  const set = useStore((s) => s.set);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      const a = useStore.getState().auth;
+      if (a?.enabled && a.user) useStore.getState().set({ auth: { enabled: true, user: null } });
+    });
+    let alive = true;
+    const check = () =>
+      authApi.me()
+        .then((r) => alive && set({ auth: { enabled: r.auth_enabled, user: r.user } }))
+        .catch((e) => {
+          if (!alive) return;
+          setError(String(e.message ?? e));
+          setTimeout(check, 3000);
+        });
+    check();
+    return () => {
+      alive = false;
+    };
+  }, [set]);
+  if (!auth) return <div className="splash">{error ? `LINK ERROR: ${error} — retrying` : 'ESTABLISHING UPLINK…'}</div>;
+  if (auth.enabled && !auth.user) return <LoginPage />;
+  return <Console />;
+}
+
+function Console() {
   useBootstrap();
   usePassesQuery();
   useFreshnessLod();

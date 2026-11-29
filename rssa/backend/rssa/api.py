@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import astro, config, ingest
+from . import astro, auth, config, ingest
 from .ephem import interp_states
 from .service import Service, ecef_to_geodetic_np
 from .store import Store
@@ -82,6 +82,15 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="RSSA — reverse space situational awareness", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=2048)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Optional login (see rssa/auth.py); a no-op unless RSSA_AUTH_USER and a password are set.
+AUTH = auth.load_config()
+app.add_middleware(auth.AuthMiddleware, config=AUTH)
+app.include_router(auth.make_router(AUTH))
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "ready": "service" in STATE}
 
 
 @app.exception_handler(ValueError)

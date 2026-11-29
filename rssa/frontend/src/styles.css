@@ -265,3 +265,61 @@ table.mini td { border-bottom: 1px solid var(--line); padding: 4px; vertical-ali
   .pass-card { grid-template-columns: 1fr; }
   .tl-group.right { margin-left: 0; }
 }
+
+/* ------------------------------------------------------------ login */
+.login { position: fixed; inset: 0; overflow: hidden; background: #02060c; display: grid; place-items: center; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.login-bg { position: absolute; inset: -2%; background: #02060c url('/login/bg-wide.jpg') center / cover no-repeat; filter: saturate(1.1) brightness(0.8); animation: drift 60s ease-in-out infinite alternate; }
+@media (orientation: portrait) { .login-bg { background-image: url('/login/bg-tall.jpg'); } }
+@keyframes drift { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.06) translate(-1%, -1%); } }
+.login-rain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.55; mix-blend-mode: screen; }
+.login-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(2, 8, 14, 0.82) 0%, rgba(2, 8, 14, 0.55) 38%, rgba(2, 8, 14, 0.2) 70%, rgba(0, 0, 0, 0.55) 100%); }
+.login-sweep { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 0%, rgba(34, 211, 238, 0.07) 48%, rgba(34, 211, 238, 0.14) 50%, transparent 52%); background-size: 100% 300%; animation: sweep 7s linear infinite; }
+@keyframes sweep { from { background-position: 0 100%; } to { background-position: 0 -200%; } }
+@media (prefers-reduced-motion: reduce) { .login-bg, .login-sweep, .blink-dot, .cursor { animation: none !important; } }
+
+.hud { position: absolute; z-index: 2; font-size: 11px; letter-spacing: 0.08em; color: rgba(165, 243, 252, 0.85); text-shadow: 0 0 6px rgba(34, 211, 238, 0.5); line-height: 1.6; }
+.hud span { color: rgba(148, 163, 184, 0.9); }
+.hud b { color: #22d3ee; font-size: 13px; }
+.hud-tl { top: 16px; left: 18px; }
+.hud-tr { top: 16px; right: 18px; text-align: right; }
+.hud-bl { bottom: 14px; left: 18px; }
+.hud-br { bottom: 14px; right: 18px; color: rgba(148, 163, 184, 0.75); text-decoration: none; }
+.hud-br:hover { color: #a5f3fc; }
+.blink-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 8px #ef4444; margin-right: 4px; animation: blink 1.2s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.15; } }
+
+.login-card { position: relative; z-index: 3; width: min(440px, 92vw); padding: 22px 22px 16px; background: rgba(4, 12, 22, 0.78); border: 1px solid rgba(34, 211, 238, 0.45); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 40px rgba(34, 211, 238, 0.15), inset 0 0 30px rgba(34, 211, 238, 0.06); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #d7f9ff; }
+.login-card .lc { position: absolute; width: 16px; height: 16px; border-color: #22d3ee; border-style: solid; }
+.lc.tl { top: -2px; left: -2px; border-width: 2px 0 0 2px; }
+.lc.tr { top: -2px; right: -2px; border-width: 2px 2px 0 0; }
+.lc.bl { bottom: -2px; left: -2px; border-width: 0 0 2px 2px; }
+.lc.br { bottom: -2px; right: -2px; border-width: 0 2px 2px 0; }
+.login-title { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.lt-1 { font-size: 18px; font-weight: 700; letter-spacing: 0.22em; color: #ecfeff; }
+.lt-2 { font-size: 11px; letter-spacing: 0.18em; color: #67e8f9; }
+.boot { margin: 0 0 14px; min-height: 7.4em; font: 11px/1.55 inherit; color: #6ee7b7; white-space: pre-wrap; word-break: break-word; border-left: 2px solid rgba(110, 231, 183, 0.35); padding-left: 10px; }
+.cursor { animation: blink 1s steps(2) infinite; color: #a5f3fc; }
+.lf { display: block; margin-bottom: 12px; }
+.lf > span { display: block; font-size: 10.5px; letter-spacing: 0.2em; color: #67e8f9; margin-bottom: 5px; }
+.lf input { width: 100%; background: rgba(0, 0, 0, 0.55) !important; border: 1px solid rgba(34, 211, 238, 0.35) !important; border-radius: 2px !important; padding: 9px 10px !important; color: #ecfeff; font: 14px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.06em; outline: none; caret-color: #22d3ee; }
+.lf input:focus { border-color: #22d3ee !important; box-shadow: 0 0 0 1px #22d3ee, 0 0 14px rgba(34, 211, 238, 0.35); }
+.pw { display: flex; }
+.pw input { flex: 1; border-right: 0 !important; }
+.pw-eye { background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(34, 211, 238, 0.35); color: #67e8f9; font: 10px inherit; letter-spacing: 0.15em; padding: 0 10px; cursor: pointer; }
+.login-btn { width: 100%; margin-top: 4px; padding: 11px; background: linear-gradient(180deg, rgba(34, 211, 238, 0.28), rgba(14, 116, 144, 0.35)); border: 1px solid #22d3ee; color: #ecfeff; font: 700 13px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.3em; cursor: pointer; text-shadow: 0 0 8px rgba(34, 211, 238, 0.8); }
+.login-btn:hover:not(:disabled) { background: linear-gradient(180deg, rgba(34, 211, 238, 0.45), rgba(14, 116, 144, 0.5)); box-shadow: 0 0 18px rgba(34, 211, 238, 0.35); }
+.login-btn:disabled { opacity: 0.5; cursor: default; }
+.login-status { margin-top: 12px; min-height: 2.6em; font-size: 12px; letter-spacing: 0.08em; color: #94a3b8; }
+.login-status.s-denied, .login-status.s-locked, .login-status.s-error { color: #f87171; text-shadow: 0 0 8px rgba(248, 113, 113, 0.6); }
+.login-status.s-granted { color: #4ade80; text-shadow: 0 0 8px rgba(74, 222, 128, 0.6); }
+.login-msg { color: #fca5a5; font-size: 11px; margin-top: 2px; }
+.login-card.shake { animation: shake 0.42s; border-color: rgba(248, 113, 113, 0.8); }
+.login-card.granted { border-color: #4ade80; box-shadow: 0 0 50px rgba(74, 222, 128, 0.35); }
+@keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-7px); } 40%, 60% { transform: translateX(7px); } }
+.splash { position: fixed; inset: 0; display: grid; place-items: center; background: #02060c; color: #67e8f9; font: 12px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.2em; }
+@media (max-width: 600px) {
+  .hud { font-size: 9.5px; }
+  .hud-bl, .hud-br { display: none; }
+  .login-card { padding: 18px 16px 12px; }
+  .boot { font-size: 10px; min-height: 6.8em; }
+}

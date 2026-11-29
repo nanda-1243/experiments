@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../api';
+import { api, authApi } from '../api';
 import { useStore, type Basemap, type ViewMode } from '../store';
 import { fmtDuration } from '../util';
 
@@ -22,6 +22,7 @@ export default function TopBar() {
   const altScale = useStore((s) => s.altScale);
   const status = useStore((s) => s.status);
   const loadError = useStore((s) => s.loadError);
+  const auth = useStore((s) => s.auth);
   const set = useStore((s) => s.set);
   const setFresh = useStore((s) => s.setFresh);
   const [coord, setCoord] = useState('');
@@ -117,6 +118,12 @@ export default function TopBar() {
         }}>↻</button>
         {refreshMsg && <span className="muted small">{refreshMsg}</span>}
       </div>
+      {auth?.enabled && auth.user && (
+        <button className="btn ghost small logout" title={`Signed in as ${auth.user}. Sign out`} onClick={async () => {
+          await authApi.logout().catch(() => undefined);
+          set({ auth: { enabled: true, user: null } });
+        }}>⏻ {auth.user}</button>
+      )}
     </header>
   );
 }

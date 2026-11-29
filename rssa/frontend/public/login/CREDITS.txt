@@ -1,0 +1,16 @@
+Login background collage: public-domain imagery, tinted and composited.
+
+[01] NASA, Gemini V Mission Control Center, 1965 (s65-45083)
+[02] CORONA KH-4 image of Baikonur Cosmodrome, 1962-05-30 (declassified, public domain; Wikimedia Commons)
+[03] NASA/JPL-Caltech, Deep Space Network antennas, Madrid (PIA26147)
+[04] NASA/JPL, SIR-C/X-SAR radar image of Washington, D.C. (PIA01303)
+[05] NASA, ISS Expedition 40 night Earth observation (iss040e091208)
+[06] NASA/JPL-Caltech, Goldstone 70-m antenna (PIA17792)
+[07] NASA, Mission Control flight control room (41g-90111)
+[08] NASA/JPL, SIR-C/X-SAR radar image of Belgrade (PIA01839)
+[09] NASA/JSC, STS-125 entry flight controllers (jsc2009e121509)
+[10] NASA Earth Observatory, City lights illuminate the Nile
+[11] NASA/JPL, Goldstone tracking the Echo satelloon (PIA21114)
+
+NASA imagery: https://images.nasa.gov (not subject to copyright in the US).
+CORONA imagery: declassified 1995 (Executive Order 12951), public domain; https://commons.wikimedia.org/wiki/File:Baikonur_Cosmodrome_imaged_by_a_KH-4_on_1962-05-30.jpg

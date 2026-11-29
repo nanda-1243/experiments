@@ -172,7 +172,40 @@ export interface PositionsData {
   data: Float32Array; // ns * nt * 3 (lon, lat, alt km)
 }
 
+// Called when any API request comes back 401 (session missing or expired).
+let onUnauthorized: () => void = () => {};
+export function setUnauthorizedHandler(fn: () => void) {
+  onUnauthorized = fn;
+}
+
+export interface AuthState {
+  auth_enabled: boolean;
+  user: string | null;
+  expires?: number;
+}
+
+export const authApi = {
+  me: async (): Promise<AuthState> => {
+    const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    if (r.status === 401) return { auth_enabled: true, user: null };
+    if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+    return r.json();
+  },
+  login: async (username: string, password: string): Promise<{ ok: true; state: AuthState } | { ok: false; status: number; message: string }> => {
+    const r = await fetch('/api/auth/login', {
+      method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    if (r.ok) return { ok: true, state: await r.json() };
+    let message = r.statusText;
+    try { message = (await r.json()).detail ?? message; } catch { /* ignore */ }
+    return { ok: false, status: r.status, message };
+  },
+  logout: () => fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }),
+};
+
 async function json<T>(r: Response): Promise<T> {
+  if (r.status === 401) onUnauthorized();
   if (!r.ok) {
     let msg = `${r.status} ${r.statusText}`;
     try {

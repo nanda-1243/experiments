@@ -87,6 +87,8 @@ export interface FreshState {
 }
 
 interface State {
+  /** null until /api/auth/me has answered */
+  auth: { enabled: boolean; user: string | null } | null;
   status: Status | null;
   satellites: Satellite[];
   satMap: Map<number, Satellite>;
@@ -148,6 +150,7 @@ const now = Math.floor(Date.now() / 1000);
 const wide = typeof window === 'undefined' || window.innerWidth >= 900;
 
 export const useStore = create<State>((set) => ({
+  auth: null,
   status: null,
   satellites: [],
   satMap: new Map(),

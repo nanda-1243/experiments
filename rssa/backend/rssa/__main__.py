@@ -17,7 +17,18 @@ def main() -> None:
     im.add_argument("--gp", help="OMM CSV (gp.php?GROUP=active&FORMAT=csv)")
     im.add_argument("--satcat", help="satcat.csv")
     sub.add_parser("status", help="print database statistics")
+    sub.add_parser("hash-password", help="print a PBKDF2 hash for RSSA_AUTH_PASSWORD_HASH")
     args = ap.parse_args()
+
+    if args.cmd == "hash-password":
+        import getpass
+        import sys
+
+        from .auth import hash_password
+
+        pw = sys.stdin.readline().rstrip("\n") if not sys.stdin.isatty() else getpass.getpass("Password: ")
+        print(hash_password(pw))
+        return
 
     from . import config, ingest
     from .store import Store

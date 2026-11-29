@@ -62,6 +62,26 @@ Redeploy from `rssa/` with the Vercel CLI (`vercel deploy --prod`), or install t
 project to it (Settings → Git, root directory `rssa`, production branch `rssa`) so
 every push deploys automatically.
 
+### Login
+
+Authentication is optional and switched on by environment variables:
+
+| Variable | |
+|---|---|
+| `RSSA_AUTH_USER` | operator name |
+| `RSSA_AUTH_PASSWORD_HASH` | PBKDF2 hash from `python -m rssa hash-password` (or `RSSA_AUTH_PASSWORD` in plain text for local use) |
+| `RSSA_SESSION_SECRET` | random string that signs the session cookie; required when several instances serve the app |
+| `RSSA_SESSION_HOURS` | session length, default 12 |
+
+When enabled, every `/api` route except `/api/auth/*` and `/api/health` needs the
+HttpOnly session cookie, and the web app shows a login page until you sign in. Eight
+failed attempts from one address in 10 minutes lock that address out for the rest of the
+window. The public Vercel deployment has login enabled.
+
+The login background is a collage of public-domain NASA imagery and a declassified
+CORONA KH-4 frame, built by `tools/login_collage.py` (sources and credits in
+`frontend/public/login/CREDITS.txt`).
+
 ### Development
 
 ```bash
