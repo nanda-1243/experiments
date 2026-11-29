@@ -24,6 +24,10 @@ from .store import Store, to_unix
 log = logging.getLogger("rssa.service")
 
 DEFAULT_CLASSES = ("imaging",)
+# Numba's portable "workqueue" threading layer (the only one in slim images without
+# TBB/OpenMP) crashes if parallel kernels are entered from two Python threads at once.
+# Every parallel kernel call goes through this lock; each call already uses all cores.
+KERNEL_LOCK = threading.Lock()
 SAR_SQUINT_DEG = 10.0
 DEG = math.pi / 180.0
 
@@ -214,22 +218,24 @@ class Service:
             rows = ch.rows_for([self.assets[i].norad for i in idx])
             okm = np.array([r >= 0 and ch.ok[r] for r in rows])
             rows = np.where(okm, rows, -1).astype(np.int64)
-            iv, n = kernels.find_intervals(
-                ch.P, ch.V, ch.t0, float(STEP), a, b, rows, params["kind"], params["for_rad"],
-                params["swath_h"], params["inc_min"], params["inc_max"], params["look"],
-                params["min_el"], params["squint"], area.pts, area.ups, area.cen_unit,
-                area.radius_rad, 256,
-            )
+            with KERNEL_LOCK:
+                iv, n = kernels.find_intervals(
+                    ch.P, ch.V, ch.t0, float(STEP), a, b, rows, params["kind"],
+                    params["for_rad"], params["swath_h"], params["inc_min"], params["inc_max"],
+                    params["look"], params["min_el"], params["squint"], area.pts, area.ups,
+                    area.cen_unit, area.radius_rad, 256,
+                )
             sel_a = np.repeat(np.arange(len(idx)), n)
             if len(sel_a) == 0:
                 continue
             flat = np.concatenate([iv[k, : n[k]] for k in range(len(idx)) if n[k] > 0])
-            met = kernels.pass_metrics(
-                ch.P, ch.V, ch.t0, float(STEP), sel_a.astype(np.int64), flat[:, 0].copy(),
-                flat[:, 1].copy(), rows, params["kind"], params["for_rad"], params["swath_h"],
-                params["inc_min"], params["inc_max"], params["look"], params["min_el"],
-                params["squint"], area.pts, area.ups, area.lat, area.lon,
-            )
+            with KERNEL_LOCK:
+                met = kernels.pass_metrics(
+                    ch.P, ch.V, ch.t0, float(STEP), sel_a.astype(np.int64), flat[:, 0].copy(),
+                    flat[:, 1].copy(), rows, params["kind"], params["for_rad"], params["swath_h"],
+                    params["inc_min"], params["inc_max"], params["look"], params["min_el"],
+                    params["squint"], area.pts, area.ups, area.lat, area.lon,
+                )
             for k in range(len(sel_a)):
                 recs.append((int(sel_a[k]), flat[k, 0], flat[k, 1], flat[k, 2], flat[k, 3], met[k],
                              float(ch.epoch[rows[sel_a[k]]])))
@@ -446,14 +452,15 @@ class Service:
         okm = np.array([r >= 0 and ch.ok[r] for r in rows])
         rows = np.where(okm, rows, -1).astype(np.int64)
         nthreads = max(1, min(8, os.cpu_count() or 1))
-        return kernels.freshness_bits(
-            ch.P, ch.V, ch.t0, float(STEP), t0, t0 + 86400.0, rows, params["kind"],
-            params["for_rad"], params["swath_h"], params["inc_min"], params["inc_max"],
-            params["look"], params["min_el"], params["squint"], params["daylight"], cap,
-            float(sun_min) * DEG, ch.sun, t0, self.FRESH_BIN, nb, setup["cu"],
-            setup["cell_rad"], -90.0, setup["b_deg"], setup["n_blat"], setup["n_blon"],
-            setup["b_start"], setup["vp"], setup["vp_rad"], nthreads, 60.0,
-        )
+        with KERNEL_LOCK:
+            return kernels.freshness_bits(
+                ch.P, ch.V, ch.t0, float(STEP), t0, t0 + 86400.0, rows, params["kind"],
+                params["for_rad"], params["swath_h"], params["inc_min"], params["inc_max"],
+                params["look"], params["min_el"], params["squint"], params["daylight"], cap,
+                float(sun_min) * DEG, ch.sun, t0, self.FRESH_BIN, nb, setup["cu"],
+                setup["cell_rad"], -90.0, setup["b_deg"], setup["n_blat"], setup["n_blon"],
+                setup["b_start"], setup["vp"], setup["vp_rad"], nthreads, 60.0,
+            )
 
     def _cache_put(self, key, bits: np.ndarray) -> None:
         self._fresh_cache[key] = bits

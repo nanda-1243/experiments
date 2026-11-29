@@ -10,6 +10,9 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 
 DATA_DIR = Path(os.environ.get("RSSA_DATA_DIR", BACKEND_DIR / "data"))
 DB_PATH = Path(os.environ.get("RSSA_DB", DATA_DIR / "rssa.duckdb"))
+# Optional read-only seed database (e.g. baked into a container image at build time),
+# copied to DB_PATH on first start so new instances skip the initial download.
+SEED_DB = Path(os.environ["RSSA_SEED_DB"]) if os.environ.get("RSSA_SEED_DB") else None
 FRONTEND_DIST = Path(
     os.environ.get("RSSA_FRONTEND_DIST", BACKEND_DIR.parent / "frontend" / "dist")
 )

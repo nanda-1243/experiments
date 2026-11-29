@@ -56,6 +56,11 @@ def _warmup(svc: Service) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if not config.DB_PATH.exists() and config.SEED_DB and config.SEED_DB.exists():
+        import shutil
+
+        log.info("seeding database from %s", config.SEED_DB)
+        shutil.copyfile(config.SEED_DB, config.DB_PATH)
     store = Store(config.DB_PATH)
     STATE["store"] = store
     if store.stats()["gp_rows"] == 0:
