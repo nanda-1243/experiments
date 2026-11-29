@@ -40,6 +40,28 @@ the test suite and bakes the compiled kernels into the image, so a fresh contain
 ready in a few seconds (plus about 10 s to download CelesTrak data when the data volume
 is empty). Use about 1 GB of RAM or more.
 
+### Vercel (live: https://rssa-tau.vercel.app)
+
+The app runs on Vercel's **Container runtime**, which builds this `Dockerfile`
+(project `rssa`, team `tng1243`, framework `container`). Project environment
+variables: `SPACETRACK_USER` / `SPACETRACK_PASS` (sensitive), `RSSA_WORKERS=1`,
+`RSSA_EPHEM_CACHE_MB=700`.
+
+Things to know about running it as a scale-to-zero function:
+
+* Each image carries a CelesTrak snapshot taken at build time; an instance refreshes
+  from CelesTrak once the snapshot is older than 4 h. Redeploy to refresh the baked
+  snapshot.
+* Caches (ephemeris, freshness tiles) live in the instance's memory, so the first
+  request after a cold start is slower (a few seconds).
+* Space-Track backfill runs in the background after the request that needs it;
+  rerun the search a few seconds later.
+
+Redeploy from `rssa/` with the Vercel CLI (`vercel deploy --prod`), or install the
+[Vercel GitHub app](https://github.com/apps/vercel) on the repository and connect the
+project to it (Settings → Git, root directory `rssa`, production branch `rssa`) so
+every push deploys automatically.
+
 ### Development
 
 ```bash
