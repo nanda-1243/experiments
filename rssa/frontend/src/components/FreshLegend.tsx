@@ -39,7 +39,22 @@ export function FreshLegend() {
         <>
           <div className="muted small">
             {selected.length ? `selected satellites (${selected.length})` : 'satellites matching filters'}
-            {fresh.data ? ` · ${fresh.data.satellites} sats · H3 r${fresh.data.res} · ${fresh.data.ncells.toLocaleString()} cells` : ''}
+            {fresh.data ? ` · ${fresh.data.satellites} sats` : ''}
+          </div>
+          {fresh.data?.lod && (
+            <div className="muted small" title="Level of detail: hexagon resolution adapts to how large each area appears on screen">
+              LOD H3 r{fresh.data.lod.minRes}{fresh.data.lod.maxRes !== fresh.data.lod.minRes ? `–r${fresh.data.lod.maxRes}` : ''}
+              {' · '}{fresh.data.lod.loaded}/{fresh.data.lod.tiles} tiles · {fresh.data.ncells.toLocaleString()} cells
+              {fresh.data.lod.fallback > 0 && <span title="Tiles shown from coarser / finer cached data while loading"> · {fresh.data.lod.fallback} interim</span>}
+            </div>
+          )}
+          <div className="frow legend-detail">
+            <span className="muted small">Detail</span>
+            <div className="seg small">
+              {(['coarse', 'normal', 'fine'] as const).map((dl) => (
+                <button key={dl} className={`btn small ${fresh.detail === dl ? 'on' : ''}`} onClick={() => setFresh({ detail: dl })}>{dl}</button>
+              ))}
+            </div>
           </div>
           {fresh.error && <div className="err small">⚠ {fresh.error}</div>}
           <div className="seg small legend-scale">

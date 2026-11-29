@@ -5,9 +5,9 @@ from where in the sky and at what resolution. It also maps, for the whole globe,
 **how fresh coverage is**: how long since something could last have looked at each
 place, or how long until something next can.
 
-| Freshness (VHR optical, last capture) | Pass detail with sky plot | Selected satellite on the globe |
-|---|---|---|
-| ![](docs/freshness-vhr.png) | ![](docs/pass-detail.png) | ![](docs/globe-selected.png) |
+| Freshness (VHR optical, last capture) | Level of detail in a tilted 3D view | Pass detail with sky plot | Selected satellite on the globe |
+|---|---|---|---|
+| ![](docs/freshness-vhr.png) | ![](docs/lod-3d.png) | ![](docs/pass-detail.png) | ![](docs/globe-selected.png) |
 
 ## Quick start
 
@@ -48,7 +48,7 @@ Other CLI commands: `python -m rssa refresh` (download now), `python -m rssa imp
 | Bottom timeline | Its visible window is the default search range. **Scroll or pinch to zoom**, drag to pan, drag the cyan playhead, click a pass bar to inspect it, double-click to zoom in. Play at 1× to 4 h/s. Lanes show passes by sensor type; shading shows night at the area. **From / To** (UTC) override the window for searches, including the past. |
 | Left panel | Population (catalogued imagers, unidentified payloads, comms, nav, …), sensor types, best and effective GSD, swath, spec confidence, off-nadir, elevation, daylight & sun elevation, SAR incidence, pass direction, look side, AOI coverage, duration, local solar time, element-set age, orbit regime and altitude, country, operator, constellation, text search. Everything except the population applies instantly. |
 | Right panel | **Satellites** (one row each: next/last pass relative to the playhead, best off-nadir, best effective GSD, …) and **Passes** (one row per opportunity, 35 columns). Sort (shift-click for multi-sort), choose columns, export CSV/JSON. Click selects, double-click opens full details: every sensor, orbit elements, TLE, element history, a sky plot of the pass and all its metrics. |
-| Map | Freshness hexagons (H3, finer as you zoom). Hover for the age, click for the satellites that last / next could capture that cell ("Search here" turns it into the area). Selected satellites show ground tracks, orbit paths in 3D, the band they can reach by pointing, their fixed swath, SAR near/far strips, and the footprint at the playhead; freshness then counts only them. The clicked pass shows its track and a line of sight. |
+| Map | Freshness hexagons (H3) with screen-space level of detail: cells are sized to about 15 px on screen, so near areas are fine and the horizon or globe limb coarse, with a coarse / normal / fine control in the legend. Tiles load nearest-first and are cached; coarser data stands in while finer tiles arrive. Hover for the age, click for the satellites that last / next could capture that cell ("Search here" turns it into the area). Selected satellites show ground tracks, orbit paths in 3D, the band they can reach by pointing, their fixed swath, SAR near/far strips, and the footprint at the playhead; freshness then counts only them. The clicked pass shows its track and a line of sight. |
 
 ## What "could capture" means
 
@@ -87,7 +87,9 @@ the nadir swath, sub-satellite point and element-set age.
   tasking priority, duty cycle and downlink limits are not modelled.
 * Military and unattributed payloads (types *Recon (unattributed)* and *Unknown*) carry
   open-source estimates and are off by default.
-* Freshness uses 10-minute bins. A cell counts as captured if any part of it is in reach.
+* Freshness uses 10-minute bins. A cell counts as captured if any part of it is in reach,
+  so coarser cells (zoomed out, or "coarse" detail) read fresher; the legend shows the
+  H3 resolution in use. See "Freshness level of detail" in the design doc.
 
 ## Configuration (environment variables)
 

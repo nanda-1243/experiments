@@ -146,6 +146,24 @@ export interface FreshnessData {
   res: number; assets: number; satellites: number; mode: string; computeMs: number;
   cells: string[];
   bits: Uint8Array; // ncells * nbytes
+  /** per-cell H3 resolution when resolutions are mixed (level of detail) */
+  cellRes?: Uint8Array;
+  lod?: { tiles: number; loaded: number; fallback: number; minRes: number; maxRes: number };
+}
+
+export interface FreshTile {
+  tile: string;
+  k: number;
+  res: number;
+  cells: string[];
+  bits: Uint8Array; // cells.length * nbytes
+  index?: Map<string, number>;
+}
+
+export interface FreshTilesResponse {
+  w0: number; w1: number; binSec: number; nbins: number; nbytes: number;
+  assets: number; satellites: number; computeMs: number; computedCells: number;
+  tiles: FreshTile[];
 }
 
 export interface PositionsData {
@@ -179,6 +197,11 @@ export const api = {
     const r = await fetch('/api/freshness', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
     if (!r.ok) await json(r);
     return decodeFreshness(await r.arrayBuffer());
+  },
+  freshnessTiles: async (body: unknown, signal?: AbortSignal): Promise<FreshTilesResponse> => {
+    const r = await fetch('/api/freshness/tiles', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
+    if (!r.ok) await json(r);
+    return decodeFreshTiles(await r.arrayBuffer());
   },
   cell: (body: unknown, signal?: AbortSignal) =>
     fetch('/api/freshness/cell', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
@@ -216,6 +239,32 @@ export function decodeFreshness(buf: ArrayBuffer): FreshnessData {
     w0: header.w0, w1: header.w1, binSec: header.bin_sec, nbins: header.nbins, nbytes: header.nbytes,
     ncells: n, res: header.res, assets: header.assets, satellites: header.satellites, mode: header.mode,
     computeMs: header.compute_ms, cells, bits,
+  };
+}
+
+function h3Ids(ids: Uint32Array, n: number): string[] {
+  const out: string[] = new Array(n);
+  for (let i = 0; i < n; i++) out[i] = ids[2 * i].toString(16) + ids[2 * i + 1].toString(16).padStart(8, '0');
+  return out;
+}
+
+export function decodeFreshTiles(buf: ArrayBuffer): FreshTilesResponse {
+  const dv = new DataView(buf);
+  const hl = dv.getUint32(0, true);
+  const h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
+  let idOff = 4 + hl;
+  let bitOff = idOff + h.ncells * 8;
+  const tiles: FreshTile[] = [];
+  for (const t of h.tiles as { tile: string; k: number; res: number; n: number }[]) {
+    const ids = new Uint32Array(buf, idOff, t.n * 2);
+    const bits = new Uint8Array(buf, bitOff, t.n * h.nbytes);
+    idOff += t.n * 8;
+    bitOff += t.n * h.nbytes;
+    tiles.push({ tile: t.tile, k: t.k, res: t.res, cells: h3Ids(ids, t.n), bits });
+  }
+  return {
+    w0: h.w0, w1: h.w1, binSec: h.bin_sec, nbins: h.nbins, nbytes: h.nbytes, assets: h.assets,
+    satellites: h.satellites, computeMs: h.compute_ms, computedCells: h.computed_cells, tiles,
   };
 }
 

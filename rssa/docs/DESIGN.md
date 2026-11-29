@@ -52,8 +52,8 @@ last have looked at each place, or how long until something next can.
 | Several sensors per satellite | Each sensor is an "asset" with its own geometry (Landsat OLI + TIRS, Terra MODIS + ASTER + MISR …). Passes are per asset; the satellite table aggregates. |
 | SAR geometry | Incidence band on the look side and within ±10° of broadside (zero-Doppler), not the whole incidence ring. |
 | Pass edges | Searched with a 30 min margin so a pass that straddles the window edge keeps its true closest approach; such passes are marked ◂/▸. |
-| Freshness | H3 hexagons, resolution 2 → 6 as you zoom (viewport-limited from r4). Six buckets, green → yellow → orange → red → maroon with decreasing lightness, then grey for older / none. Scale **auto** (minutes 10m–6h if the median age is under 30 min, else hours 1h–3d), or fixed minutes / hours / custom. Mode "last capture" or "next capture". Counts only satellites that pass the current filters, or only the selected satellites when any are selected; geometric pass filters (max off-nadir, min elevation, daylight, sun elevation) also apply. |
-| Freshness compute | Server computes per UTC day a per-cell bitset of 10-minute bins (18 bytes/cell/day) in which any filtered asset could capture the cell, caches it per (filter set, resolution, area, day), and returns the days covering `[timeline start − 72 h, timeline end + 72 h]`. The client derives last/next for any playhead from the bitsets, so scrubbing is instant. Clicking a cell asks the server for the exact opportunities. The ground track is processed in 60 s segments tested as capsules (cone sensors) or broadside strips (SAR) against cells in 8° buckets. |
+| Freshness | H3 hexagons with screen-space level of detail (below). Six buckets, green → yellow → orange → red → maroon with decreasing lightness, then grey for older / none. Scale **auto** (minutes 10m–6h if the median age is under 30 min, else hours 1h–3d), or fixed minutes / hours / custom. Mode "last capture" or "next capture". Counts only satellites that pass the current filters, or only the selected satellites when any are selected; geometric pass filters (max off-nadir, min elevation, daylight, sun elevation) also apply. |
+| Freshness compute | Per UTC day, a per-cell bitset of 10-minute bins (18 bytes/cell/day) in which any filtered asset could capture the cell; the client derives last/next for any playhead from the bitsets, so scrubbing is instant. The ground track is processed in 60 s segments tested as capsules (cone sensors) or broadside strips (SAR) against cells in 8° buckets. Clicking a cell asks the server for the exact opportunities. |
 
 ## Architecture
 
@@ -98,8 +98,36 @@ target, local solar time, effective GSD, % of AOI inside the field of regard,
 ### Freshness
 
 For every filtered satellite and time step, the H3 cells whose footprint touches
-the reachable region (cap or SAR annulus, plus cell radius) get the bit for that time
-bin set. Optical satellites only set bits for cells in daylight.
+the reachable region (cap or SAR strip, plus cell radius) get the bit for that time
+bin set. Optical satellites only set bits for cells in daylight. A cell therefore
+means "at least one satellite could capture some part of this region", so larger
+cells read fresher; the legend always shows the resolution in use.
+
+### Freshness level of detail
+
+The client decides which H3 cells to show from the camera, like a terrain/tile LOD:
+
+1. **Screen samples.** A 17 × ~10 grid of screen points is unprojected to the
+   ground; each sample carries its local scale (km per pixel, from unprojecting a
+   1-px offset). On the globe, samples that land on the far hemisphere are dropped.
+2. **Tile walk.** Starting from the 122 resolution-0 cells, a tile is on screen if a
+   sample falls inside it or its centre projects into the viewport. Its on-screen
+   hexagon size is `2 · edge_km(res) / km_per_px`. A tile is refined into its seven
+   children until its cells, requested `k` levels finer (k = 1…3 → 7, 49 or 343
+   cells), would be about `targetPx` wide (coarse 26, normal 15, fine 9 px).
+   Foreshortening makes far tiles in a tilted 3D view, and tiles near the globe's
+   limb, coarse; tiles off screen or on the far side are never requested.
+3. **Budget.** Cells per view are capped (15k / 26k / 45k). Over budget, the target
+   size grows with distance from the view centre (foveated), then uniformly.
+4. **Server.** `POST /api/freshness/tiles` takes up to 64 `h3:k` tiles, groups them
+   by child resolution (one kernel run per resolution, viewport cap = the tiles'
+   bounding cap) and caches each (filters, tile, k, UTC day). The request window is
+   snapped to whole days, so panning and zooming only compute new tiles.
+5. **Client.** Tiles are fetched nearest-first in batches (≤ 24 tiles / 9k cells, two
+   requests in flight) and kept in an LRU cache. While a tile loads, the map shows
+   the same tile at another depth, a cached coarser ancestor (clipped to the tile),
+   or cached finer children, so zooming never blanks the layer. Each resolution
+   is drawn by its own instanced `H3HexagonLayer` (exact polygons on the globe).
 
 ## Performance (4-core container, 1,134 imaging satellites)
 
@@ -110,6 +138,7 @@ bin set. Optical satellites only set bits for cells in daylight.
 | Passes, 4.5 days | ~3 s |
 | Freshness, global H3 r3, one day | ~0.8 s (then cached) |
 | Freshness, regional r5 | < 0.1 s per day |
+| Freshness tiles, typical view (~8k cells, 4 days) | 0.3–0.9 s cold, ~20 ms cached |
 
 ## Left to the builder
 

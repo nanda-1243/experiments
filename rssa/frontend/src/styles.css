@@ -150,6 +150,7 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .legend-strip { display: flex; gap: 2px; }
 .legend-strip i { width: 22px; height: 6px; border-radius: 2px; }
 .legend-scale { margin: 2px 0; }
+.legend-detail { gap: 6px; }
 .legend-rows { display: flex; flex-direction: column; gap: 2px; margin: 2px 0; }
 .lrow { display: grid; grid-template-columns: 14px 1fr auto; gap: 6px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
 .lrow i { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }

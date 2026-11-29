@@ -66,7 +66,9 @@ class Service:
         self.sat_json: list[dict] = []
         self.version = 0
         self._cell_cache: dict = {}
+        self._tile_cells_cache: dict = {}
         self._fresh_cache: "OrderedDict" = OrderedDict()
+        self._fresh_bytes = 0
         self._fresh_lock = threading.Lock()
         self.rebuild()
 
@@ -353,15 +355,15 @@ class Service:
     # --------------------------------------------------------------- freshness
     FRESH_BIN = 600.0  # seconds; 144 bins = 18 bytes per cell per day
 
-    def _cell_setup(self, res: int, bbox):
-        key = (res, tuple(round(x, 3) for x in bbox) if bbox else None)
-        hit = self._cell_cache.get(key)
-        if hit is not None:
-            return hit
-        cells, res2 = self._cells(res, bbox)
+    @staticmethod
+    def _prepare_cells(cells: list[str], res: int, vp=None, vp_rad: float | None = None) -> dict:
+        """Bucket-ordered cell arrays for the freshness kernel.
+
+        ``order[i]`` is the index in ``cells`` of the i-th cell in kernel order.
+        """
         units = np.array([h3.cell_to_latlng(c) for c in cells]) if cells else np.zeros((0, 2))
         cu = astro.latlon_to_unit(units[:, 0], units[:, 1]) if len(cells) else np.zeros((0, 3))
-        cell_rad = h3.average_hexagon_edge_length(res2, unit="km") * 1.05 / astro.R_MEAN
+        cell_rad = h3.average_hexagon_edge_length(res, unit="km") * 1.05 / astro.R_MEAN
         # Coarse buckets: iterating empty buckets costs more than testing extra cells.
         b_deg = 8.0
         n_blat = int(math.ceil(180.0 / b_deg))
@@ -370,11 +372,33 @@ class Service:
         bj = np.clip(((units[:, 1] + 180.0) / b_deg).astype(np.int64), 0, n_blon - 1)
         bk = bi * n_blon + bj
         order = np.argsort(bk, kind="stable")
-        cells = [cells[i] for i in order]
         cu = np.ascontiguousarray(cu[order]) if len(cells) else cu
         counts = np.bincount(bk, minlength=n_blat * n_blon)
         b_start = np.concatenate([[0], np.cumsum(counts)]).astype(np.int64)
+        if vp is None:
+            vp = np.array([0.0, 0.0, 1.0])
+            vp_rad = math.pi * 2
+        return dict(cells=[cells[i] for i in order], order=order, res=res, cu=cu,
+                    cell_rad=cell_rad, b_deg=b_deg, n_blat=n_blat, n_blon=n_blon,
+                    b_start=b_start, vp=np.asarray(vp, float), vp_rad=float(vp_rad))
+
+    @staticmethod
+    def _ids_bytes(cells: list[str]) -> bytes:
+        ints = np.array([int(c, 16) for c in cells], dtype=np.uint64)
+        inter = np.empty(len(cells) * 2, np.uint32)
+        inter[0::2] = (ints >> np.uint64(32)).astype(np.uint32)
+        inter[1::2] = (ints & np.uint64(0xFFFFFFFF)).astype(np.uint32)
+        return inter.tobytes()
+
+    def _cell_setup(self, res: int, bbox):
+        key = (res, tuple(round(x, 3) for x in bbox) if bbox else None)
+        hit = self._cell_cache.get(key)
+        if hit is not None:
+            return hit
+        cells, res2 = self._cells(res, bbox)
+        vp = vp_rad = None
         if bbox:
+            cell_rad = h3.average_hexagon_edge_length(res2, unit="km") * 1.05 / astro.R_MEAN
             w, s_, e, n = bbox
             if e < w:
                 e += 360
@@ -384,19 +408,59 @@ class Service:
             corners = astro.latlon_to_unit(np.array([s_, s_, n, n, s_, n]),
                                            np.array([w, e, w, e, (w + e) / 2, (w + e) / 2]))
             vp_rad = float(np.arccos(np.clip(corners @ vp, -1, 1)).max()) + 2 * cell_rad
-        else:
-            vp = np.array([0.0, 0.0, 1.0])
-            vp_rad = math.pi * 2
-        ints = np.array([int(c, 16) for c in cells], dtype=np.uint64)
-        inter = np.empty(len(cells) * 2, np.uint32)
-        inter[0::2] = (ints >> np.uint64(32)).astype(np.uint32)
-        inter[1::2] = (ints & np.uint64(0xFFFFFFFF)).astype(np.uint32)
-        setup = dict(cells=cells, res=res2, cu=cu, cell_rad=cell_rad, b_deg=b_deg, n_blat=n_blat,
-                     n_blon=n_blon, b_start=b_start, vp=vp, vp_rad=vp_rad, ids=inter.tobytes())
+        setup = self._prepare_cells(cells, res2, vp, vp_rad)
+        setup["ids"] = self._ids_bytes(setup["cells"])
         if len(self._cell_cache) > 24:
             self._cell_cache.pop(next(iter(self._cell_cache)))
         self._cell_cache[key] = setup
         return setup
+
+    def _fresh_params(self, classes, asset_keys, norads, include_estimated, types,
+                      require_daylight, min_el, cap_off_nadir, sun_min):
+        """Selected assets, kernel parameters and a hashable filter key."""
+        idx = self.select_assets(classes, asset_keys, norads, include_estimated)
+        if types is not None:
+            tset = set(types)
+            idx = [i for i in idx if self.assets[i].sensor.type in tset]
+        params = self._param_arrays(idx)
+        if not require_daylight:
+            params["daylight"][:] = 0
+        if min_el is not None:
+            params["min_el"] = np.maximum(params["min_el"], float(min_el) * DEG)
+        cap = float(cap_off_nadir) * DEG if cap_off_nadir is not None else -1.0
+        key = (self.version, self.ephem.generation, hash(tuple(idx)), round(cap, 6),
+               float(sun_min), bool(require_daylight), None if min_el is None else float(min_el))
+        return idx, params, cap, key
+
+    def _fresh_kernel(self, day: int, setup: dict, idx, params, cap, sun_min) -> np.ndarray:
+        """(nbytes_per_day, Nc) bitsets for one UTC day, in ``setup`` (bucket) order."""
+        nb = int(86400 / self.FRESH_BIN)
+        nbytes = (nb + 7) // 8
+        Nc = len(setup["cells"])
+        if not idx or not Nc:
+            return np.zeros((nbytes, Nc), np.uint8)
+        t0 = day * 86400.0
+        norad_list = sorted({self.assets[i].norad for i in idx})
+        ch = self.ephem.chunk(day, norad_list)
+        rows = ch.rows_for([self.assets[i].norad for i in idx])
+        okm = np.array([r >= 0 and ch.ok[r] for r in rows])
+        rows = np.where(okm, rows, -1).astype(np.int64)
+        nthreads = max(1, min(8, os.cpu_count() or 1))
+        return kernels.freshness_bits(
+            ch.P, ch.V, ch.t0, float(STEP), t0, t0 + 86400.0, rows, params["kind"],
+            params["for_rad"], params["swath_h"], params["inc_min"], params["inc_max"],
+            params["look"], params["min_el"], params["squint"], params["daylight"], cap,
+            float(sun_min) * DEG, ch.sun, t0, self.FRESH_BIN, nb, setup["cu"],
+            setup["cell_rad"], -90.0, setup["b_deg"], setup["n_blat"], setup["n_blon"],
+            setup["b_start"], setup["vp"], setup["vp_rad"], nthreads, 60.0,
+        )
+
+    def _cache_put(self, key, bits: np.ndarray) -> None:
+        self._fresh_cache[key] = bits
+        self._fresh_bytes += bits.nbytes
+        while self._fresh_bytes > 400e6 and len(self._fresh_cache) > 1:
+            _, old = self._fresh_cache.popitem(last=False)
+            self._fresh_bytes -= old.nbytes
 
     def _fresh_day(self, day: int, setup, idx, params, cap, sun_min, key_base):
         key = key_base + (day,)
@@ -404,32 +468,24 @@ class Service:
         if hit is not None:
             self._fresh_cache.move_to_end(key)
             return hit
-        nb = int(86400 / self.FRESH_BIN)
-        nbytes = (nb + 7) // 8
-        Nc = len(setup["cells"])
-        bits = np.zeros((nbytes, Nc), np.uint8)
-        if idx and Nc:
-            t0 = day * 86400.0
-            norad_list = sorted({self.assets[i].norad for i in idx})
-            ch = self.ephem.chunk(day, norad_list)
-            rows = ch.rows_for([self.assets[i].norad for i in idx])
-            okm = np.array([r >= 0 and ch.ok[r] for r in rows])
-            rows = np.where(okm, rows, -1).astype(np.int64)
-            nthreads = max(1, min(8, os.cpu_count() or 1))
-            bits = kernels.freshness_bits(
-                ch.P, ch.V, ch.t0, float(STEP), t0, t0 + 86400.0, rows, params["kind"],
-                params["for_rad"], params["swath_h"], params["inc_min"], params["inc_max"],
-                params["look"], params["min_el"], params["squint"], params["daylight"], cap,
-                float(sun_min) * DEG, ch.sun, t0, self.FRESH_BIN, nb, setup["cu"],
-                setup["cell_rad"], -90.0, setup["b_deg"], setup["n_blat"], setup["n_blon"],
-                setup["b_start"], setup["vp"], setup["vp_rad"], nthreads, 60.0,
-            )
-        self._fresh_cache[key] = bits
-        total = sum(v.nbytes for v in self._fresh_cache.values())
-        while total > 400e6 and len(self._fresh_cache) > 1:
-            _, old = self._fresh_cache.popitem(last=False)
-            total -= old.nbytes
+        bits = self._fresh_kernel(day, setup, idx, params, cap, sun_min)
+        self._cache_put(key, bits)
         return bits
+
+    @staticmethod
+    def _fresh_window(view_start, view_end, lookback_h, lookahead_h, mode):
+        w0 = view_start - (lookback_h * 3600.0 if mode in ("last", "both") else 0.0)
+        w1 = view_end + (lookahead_h * 3600.0 if mode in ("next", "both") else 0.0)
+        if w1 - w0 > 45 * 86400:
+            raise ValueError("freshness window limited to 45 days")
+        return int(math.floor(w0 / 86400.0)), int(math.floor((w1 - 1e-6) / 86400.0))
+
+    @staticmethod
+    def _pack(header: dict, *blocks: bytes) -> bytes:
+        hb = json.dumps(header).encode()
+        pad = (8 - (4 + len(hb)) % 8) % 8
+        hb += b" " * pad
+        return struct.pack("<I", len(hb)) + hb + b"".join(blocks)
 
     def freshness(self, view_start: float, view_end: float, lookback_h: float = 72.0,
                   lookahead_h: float = 72.0, res: int = 3, bbox=None, classes=DEFAULT_CLASSES,
@@ -443,47 +499,140 @@ class Service:
         (bit b of byte k = bin 8k+b, LSB first).
         """
         t_clock = time.time()
-        w0 = view_start - (lookback_h * 3600.0 if mode in ("last", "both") else 0.0)
-        w1 = view_end + (lookahead_h * 3600.0 if mode in ("next", "both") else 0.0)
-        if w1 - w0 > 45 * 86400:
-            raise ValueError("freshness window limited to 45 days")
-        d0 = int(math.floor(w0 / 86400.0))
-        d1 = int(math.floor((w1 - 1e-6) / 86400.0))
+        d0, d1 = self._fresh_window(view_start, view_end, lookback_h, lookahead_h, mode)
         setup = self._cell_setup(res, bbox)
-        idx = self.select_assets(classes, asset_keys, norads, include_estimated)
-        if types is not None:
-            tset = set(types)
-            idx = [i for i in idx if self.assets[i].sensor.type in tset]
-        params = self._param_arrays(idx)
-        if not require_daylight:
-            params["daylight"][:] = 0
-        if min_el is not None:
-            params["min_el"] = np.maximum(params["min_el"], float(min_el) * DEG)
-        cap = float(cap_off_nadir) * DEG if cap_off_nadir is not None else -1.0
-        key_base = (
-            self.version, self.ephem.generation, setup["res"],
-            tuple(round(x, 3) for x in bbox) if bbox else None,
-            hash(tuple(idx)), round(cap, 6), float(sun_min), bool(require_daylight),
-            None if min_el is None else float(min_el),
-        )
+        idx, params, cap, fkey = self._fresh_params(
+            classes, asset_keys, norads, include_estimated, types, require_daylight, min_el,
+            cap_off_nadir, sun_min)
+        key_base = ("grid", setup["res"], tuple(round(x, 3) for x in bbox) if bbox else None) + fkey
         with self._fresh_lock:
             days = [self._fresh_day(d, setup, idx, params, cap, sun_min, key_base)
                     for d in range(d0, d1 + 1)]
         bits = np.concatenate(days, axis=0) if days else np.zeros((0, len(setup["cells"])), np.uint8)
         bits = np.ascontiguousarray(bits.T)
-        nbins = bits.shape[1] * 8
         header = {
             "w0": d0 * 86400.0, "w1": (d1 + 1) * 86400.0, "bin_sec": self.FRESH_BIN,
-            "nbins": nbins, "nbytes": int(bits.shape[1]), "ncells": len(setup["cells"]),
+            "nbins": bits.shape[1] * 8, "nbytes": int(bits.shape[1]), "ncells": len(setup["cells"]),
             "res": setup["res"], "assets": len(idx),
             "satellites": len({self.assets[i].norad for i in idx}),
             "mode": mode, "view": [view_start, view_end], "lookback_h": lookback_h,
             "lookahead_h": lookahead_h, "compute_ms": int((time.time() - t_clock) * 1000),
         }
-        hb = json.dumps(header).encode()
-        pad = (8 - (4 + len(hb)) % 8) % 8
-        hb += b" " * pad
-        return struct.pack("<I", len(hb)) + hb + setup["ids"] + bits.tobytes()
+        return self._pack(header, setup["ids"], bits.tobytes())
+
+    # ----------------------------------------------------------- freshness LOD
+    MAX_TILES = 64
+    MAX_CELL_RES = 9
+
+    def _tile_cells(self, tile: str, k: int) -> list[str]:
+        key = (tile, k)
+        hit = self._tile_cells_cache.get(key)
+        if hit is None:
+            hit = sorted(h3.cell_to_children(tile, h3.get_resolution(tile) + k))
+            if len(self._tile_cells_cache) > 4096:
+                self._tile_cells_cache.pop(next(iter(self._tile_cells_cache)))
+            self._tile_cells_cache[key] = hit
+        return hit
+
+    def freshness_tiles(self, tiles: list[str], view_start: float, view_end: float,
+                        lookback_h: float = 72.0, lookahead_h: float = 72.0,
+                        classes=DEFAULT_CLASSES, asset_keys=None, norads=None,
+                        include_estimated=True, cap_off_nadir=None, min_el=None, sun_min=10.0,
+                        require_daylight=True, mode="last", types=None) -> bytes:
+        """Freshness for a set of H3 "tiles" (level-of-detail requests).
+
+        Each tile is ``"<h3 index>:<k>"``: the bitsets of its children ``k`` levels
+        finer (1 <= k <= 3, child resolution <= 9). Results are cached per
+        (filters, tile, k, UTC day), so panning and zooming only computes new tiles.
+
+        Binary layout: uint32 header length, header JSON (``tiles`` lists each tile
+        and its cell count, in response order), then all cell ids (uint32 hi, lo)
+        tile after tile, then all bitsets (ncells x nbytes) tile after tile.
+        """
+        t_clock = time.time()
+        req: list[tuple[str, int]] = []
+        seen = set()
+        for t in tiles:
+            h, _, kk = str(t).partition(":")
+            k = int(kk or 3)
+            if not h3.is_valid_cell(h) or not 1 <= k <= 3:
+                raise ValueError(f"invalid tile {t!r}")
+            if h3.get_resolution(h) + k > self.MAX_CELL_RES:
+                raise ValueError(f"tile {t!r} finer than resolution {self.MAX_CELL_RES}")
+            if (h, k) not in seen:
+                seen.add((h, k))
+                req.append((h, k))
+        if len(req) > self.MAX_TILES:
+            raise ValueError(f"at most {self.MAX_TILES} tiles per request")
+        d0, d1 = self._fresh_window(view_start, view_end, lookback_h, lookahead_h, mode)
+        idx, params, cap, fkey = self._fresh_params(
+            classes, asset_keys, norads, include_estimated, types, require_daylight, min_el,
+            cap_off_nadir, sun_min)
+        computed = 0
+        local: dict = {}
+        with self._fresh_lock:
+            for d in range(d0, d1 + 1):
+                missing = [(h, k) for h, k in req if ("tile", h, k, d) + fkey not in self._fresh_cache]
+                # One kernel call per child resolution (the kernel inflates by one cell radius).
+                by_res: dict[int, list[tuple[str, int]]] = {}
+                for h, k in missing:
+                    by_res.setdefault(h3.get_resolution(h) + k, []).append((h, k))
+                for cres, group in by_res.items():
+                    cells: list[str] = []
+                    spans = []
+                    for h, k in group:
+                        cs = self._tile_cells(h, k)
+                        spans.append((h, k, len(cells), len(cells) + len(cs)))
+                        cells.extend(cs)
+                    centers = np.array([h3.cell_to_latlng(h) for h, _ in group])
+                    cu = astro.latlon_to_unit(centers[:, 0], centers[:, 1])
+                    m = cu.sum(axis=0)
+                    norm = np.linalg.norm(m)
+                    tile_rad = max(h3.average_hexagon_edge_length(h3.get_resolution(h), unit="km")
+                                   for h, _ in group) * 1.6 / astro.R_MEAN
+                    if norm > 1e-6:
+                        vp = m / norm
+                        vp_rad = float(np.arccos(np.clip(cu @ vp, -1, 1)).max()) + tile_rad
+                    else:
+                        vp, vp_rad = None, None
+                    if vp_rad is not None and vp_rad > math.pi / 2:
+                        vp, vp_rad = None, None
+                    setup = self._prepare_cells(cells, cres, vp, vp_rad)
+                    bits_k = self._fresh_kernel(d, setup, idx, params, cap, sun_min)
+                    computed += len(cells)
+                    inv = np.empty_like(setup["order"])
+                    inv[setup["order"]] = np.arange(len(cells))
+                    bits_in = bits_k[:, inv]  # back to request order
+                    for h, k, a, b in spans:
+                        key = ("tile", h, k, d) + fkey
+                        local[key] = np.ascontiguousarray(bits_in[:, a:b])
+                        self._cache_put(key, local[key])
+            parts_ids = []
+            parts_bits = []
+            meta = []
+            for h, k in req:
+                days = []
+                for d in range(d0, d1 + 1):
+                    key = ("tile", h, k, d) + fkey
+                    hit = local.get(key)
+                    if hit is None:
+                        hit = self._fresh_cache[key]
+                        self._fresh_cache.move_to_end(key)
+                    days.append(hit)
+                cells = self._tile_cells(h, k)
+                bits = np.ascontiguousarray(np.concatenate(days, axis=0).T)
+                parts_ids.append(self._ids_bytes(cells))
+                parts_bits.append(bits.tobytes())
+                meta.append({"tile": h, "k": k, "res": h3.get_resolution(h) + k, "n": len(cells)})
+        nbytes = 18 * (d1 - d0 + 1)
+        header = {
+            "w0": d0 * 86400.0, "w1": (d1 + 1) * 86400.0, "bin_sec": self.FRESH_BIN,
+            "nbins": nbytes * 8, "nbytes": nbytes, "tiles": meta,
+            "ncells": sum(m["n"] for m in meta), "assets": len(idx),
+            "satellites": len({self.assets[i].norad for i in idx}), "mode": mode,
+            "computed_cells": computed, "compute_ms": int((time.time() - t_clock) * 1000),
+        }
+        return self._pack(header, *parts_ids, *parts_bits)
 
     @staticmethod
     def _cells(res: int, bbox) -> tuple[list[str], int]:

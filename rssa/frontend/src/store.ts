@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { FreshnessData, Pass, PassesResponse, Satellite, Sensor, SensorType, Status, Track } from './api';
 import { DAY, DEFAULT_THRESHOLDS, HOUR, SENSOR_TYPES, THRESHOLD_PRESETS } from './util';
 import { autoThresholds } from './freshness';
+import type { TileReq } from './lod';
 
 export type ViewMode = '2d' | '3d' | 'globe';
 export type DrawMode = null | 'polygon' | 'rectangle' | 'pin';
@@ -77,6 +78,7 @@ export interface FreshState {
   enabled: boolean;
   mode: 'last' | 'next';
   scale: 'auto' | 'minutes' | 'hours' | 'custom';
+  detail: 'coarse' | 'normal' | 'fine';
   thresholds: number[];
   opacity: number;
   data: FreshnessData | null;
@@ -127,6 +129,8 @@ interface State {
   tracks: Track[];
 
   fresh: FreshState;
+  /** level-of-detail tiles wanted for the current camera (nearest first) */
+  freshTiles: TileReq[];
   cellQuery: { h3: string; x: number; y: number } | null;
 
   tab: 'sats' | 'passes';
@@ -185,7 +189,8 @@ export const useStore = create<State>((set) => ({
   activePass: null,
   tracks: [],
 
-  fresh: { enabled: true, mode: 'last', scale: 'auto', thresholds: DEFAULT_THRESHOLDS, opacity: 0.55, data: null, loading: false, error: null },
+  fresh: { enabled: true, mode: 'last', scale: 'auto', detail: 'normal', thresholds: DEFAULT_THRESHOLDS, opacity: 0.55, data: null, loading: false, error: null },
+  freshTiles: [],
   cellQuery: null,
 
   tab: 'sats',
@@ -302,4 +307,9 @@ export function effectiveThresholds(fresh: FreshState, playhead: number): number
   if (fresh.scale === 'minutes' || fresh.scale === 'hours') return THRESHOLD_PRESETS[fresh.scale];
   if (!fresh.data) return THRESHOLD_PRESETS.hours;
   return autoThresholds(fresh.data, playhead, fresh.mode, THRESHOLD_PRESETS);
+}
+
+// Dev-only handle for debugging in the browser console.
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  (window as unknown as { __rssa: typeof useStore }).__rssa = useStore;
 }

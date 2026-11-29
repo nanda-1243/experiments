@@ -10,6 +10,7 @@ import { api, type Satellite, type Track } from '../api';
 // deck.gl positions
 type Pos = [number, number] | [number, number, number];
 import { getFreshAges } from '../freshness';
+import { DETAIL_MAX_CELLS, DETAIL_PX, selectTiles } from '../lod';
 import { positionAt, usePositions } from '../hooks';
 import { effectiveThresholds, satPasses, sensorPasses, useStore, type Basemap } from '../store';
 import { circlePolygon, FRESH_COLORS, FRESH_HORIZON_H, fmtDuration, fmtUtc, STALE_COLOR, TYPE_COLOR, TYPE_LABEL } from '../util';
@@ -311,6 +312,49 @@ export default function MapView() {
     map.setStyle(STYLES[basemap]);
     map.once('style.load', () => applyView.current());
   }, [basemap]);
+  // ---------------------------------------------- freshness level of detail
+  const detail = useStore((s) => s.fresh.detail);
+  const freshOn = useStore((s) => s.fresh.enabled);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !freshOn) return;
+    let timer = 0;
+    let last = '';
+    const update = () => {
+      let tiles;
+      try {
+        tiles = selectTiles(map, useStore.getState().view === 'globe', DETAIL_PX[detail], DETAIL_MAX_CELLS[detail]);
+      } catch {
+        return; // camera not ready yet
+      }
+      const key = tiles.map((t) => t.key).join(',');
+      if (key !== last) {
+        last = key;
+        set({ freshTiles: tiles });
+      }
+    };
+    const onMove = () => {
+      if (!timer) timer = window.setTimeout(() => {
+        timer = 0;
+        update();
+      }, 180);
+    };
+    map.on('move', onMove);
+    map.on('moveend', update);
+    map.on('resize', update);
+    map.on('load', update);
+    map.on('style.load', update);
+    update();
+    return () => {
+      window.clearTimeout(timer);
+      map.off('move', onMove);
+      map.off('moveend', update);
+      map.off('resize', update);
+      map.off('load', update);
+      map.off('style.load', update);
+    };
+  }, [detail, view, freshOn, set]);
+
   const fitAoi = useStore((s) => s.fitAoi);
   useEffect(() => {
     const map = mapRef.current;
@@ -384,38 +428,50 @@ export default function MapView() {
         pickable: false,
       }));
     }
-    // ---- freshness
+    // ---- freshness (one layer per H3 resolution: level of detail mixes them)
     if (fresh.enabled && fresh.data && freshAges) {
       const d = fresh.data;
       const bk = freshAges.buckets;
       const nThr = thresholds.length;
       const alpha = Math.round(fresh.opacity * 255);
-      L.push(new H3HexagonLayer<number>({
-        id: 'freshness',
-        data: Array.from({ length: d.ncells }, (_, i) => i),
-        getHexagon: (i: number) => d.cells[i],
-        getFillColor: (i: number) => {
-          const b = bk[i];
-          if (b >= nThr) return [STALE_COLOR[0], STALE_COLOR[1], STALE_COLOR[2], Math.round(alpha * 0.35)];
-          const c = FRESH_COLORS[Math.min(b, FRESH_COLORS.length - 1)];
-          return [c[0], c[1], c[2], alpha];
-        },
-        filled: true,
-        stroked: false,
-        extruded: false,
-        // Instanced hexagons are only exact in Web Mercator.
-        highPrecision: view === 'globe' ? true : 'auto',
-        coverage: view === 'globe' ? 1 : 0.96,
-        pickable: true,
-        autoHighlight: true,
-        highlightColor: [255, 255, 255, 60],
-        updateTriggers: { getFillColor: [freshAges, fresh.opacity] },
-        parameters: { depthWriteEnabled: false },
-        onClick: (info: PickingInfo) => {
-          if (performance.now() - lastDrawClick < 400 || useStore.getState().drawMode) return;
-          if (info.index >= 0) set({ cellQuery: { h3: d.cells[info.index], x: info.x, y: info.y } });
-        },
-      }));
+      const groups = new Map<number, number[]>();
+      for (let i = 0; i < d.ncells; i++) {
+        const r = d.cellRes ? d.cellRes[i] : d.res;
+        let g = groups.get(r);
+        if (!g) groups.set(r, (g = []));
+        g.push(i);
+      }
+      for (const [r, idx] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
+        L.push(new H3HexagonLayer<number>({
+          id: `freshness-r${r}`,
+          data: idx,
+          getHexagon: (i: number) => d.cells[i],
+          getFillColor: (i: number) => {
+            const b = bk[i];
+            if (b >= nThr) return [STALE_COLOR[0], STALE_COLOR[1], STALE_COLOR[2], Math.round(alpha * 0.35)];
+            const c = FRESH_COLORS[Math.min(b, FRESH_COLORS.length - 1)];
+            return [c[0], c[1], c[2], alpha];
+          },
+          filled: true,
+          stroked: false,
+          extruded: false,
+          // Instanced hexagons are only exact in Web Mercator.
+          highPrecision: view === 'globe' ? true : 'auto',
+          coverage: view === 'globe' ? 1 : 0.97,
+          pickable: true,
+          autoHighlight: true,
+          highlightColor: [255, 255, 255, 60],
+          updateTriggers: { getFillColor: [freshAges, fresh.opacity] },
+          // On the globe, flat hexagons dip below the curved surface and would fail the
+          // depth test; LOD never selects far-side tiles, so depth testing can be off.
+          parameters: view === 'globe' ? { depthWriteEnabled: false, depthCompare: 'always' } : { depthWriteEnabled: false },
+          onClick: (info: PickingInfo) => {
+            if (performance.now() - lastDrawClick < 400 || useStore.getState().drawMode) return;
+            const i = info.object as number | undefined;
+            if (i != null) set({ cellQuery: { h3: d.cells[i], x: info.x, y: info.y } });
+          },
+        }));
+      }
     }
 
     // ---- selected satellites: swath strips, tracks
@@ -705,14 +761,15 @@ export default function MapView() {
     overlayRef.current?.setProps({
       layers,
       getTooltip: (info: PickingInfo) => {
-        if (info.layer?.id === 'freshness' && info.index >= 0 && freshAges) {
-          const age = freshAges.ages[info.index];
+        if (info.layer?.id.startsWith('freshness') && info.object != null && freshAges) {
+          const ci = info.object as number;
+          const age = freshAges.ages[ci];
           const st = useStore.getState();
           const label = st.fresh.mode === 'last' ? 'Last capture opportunity' : 'Next capture opportunity';
           const txt = Number.isFinite(age)
             ? `${label}: ${st.fresh.mode === 'last' ? `≈ ${fmtDuration(age)} before` : `in ≈ ${fmtDuration(age)} after`} playhead`
             : `No opportunity within ${FRESH_HORIZON_H} h`;
-          return { html: `<div class="tt"><b>${txt}</b><div class="muted">${st.fresh.data?.cells[info.index]} · click for satellites</div></div>`, style: { background: 'none', padding: '0' } };
+          return { html: `<div class="tt"><b>${txt}</b><div class="muted">${st.fresh.data?.cells[ci]} · H3 r${st.fresh.data?.cellRes?.[ci] ?? st.fresh.data?.res} · click for satellites</div></div>`, style: { background: 'none', padding: '0' } };
         }
         if (info.layer?.id === 'sats' && info.object) {
           const o = info.object as { name: string; norad: number; type: string; alt: number };

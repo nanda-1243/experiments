@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useBootstrap, useFreshnessQuery, usePassesQuery, usePlayback, useTracks } from './hooks';
+import { useBootstrap, useFreshnessLod, usePassesQuery, usePlayback, useTracks } from './hooks';
 import { useStore } from './store';
 import FiltersPanel from './components/FiltersPanel';
 import { CellPopup, FreshLegend } from './components/FreshLegend';
@@ -11,7 +11,7 @@ import TopBar from './components/TopBar';
 export default function App() {
   useBootstrap();
   usePassesQuery();
-  useFreshnessQuery();
+  useFreshnessLod();
   useTracks();
   usePlayback();
   const leftOpen = useStore((s) => s.leftOpen);

@@ -179,3 +179,57 @@ def test_freshness_agrees_with_passes(service):
     assert not missing, (sorted(want), sorted(set_bins))
     extra = {b for b in set_bins if not ({b - 1, b, b + 1} & want)}
     assert not extra, (sorted(want), sorted(set_bins))
+
+
+def _decode_tiles(buf):
+    hl = struct.unpack("<I", buf[:4])[0]
+    h = json.loads(buf[4:4 + hl])
+    off = 4 + hl
+    out = {}
+    ids_off = off
+    bits_off = off + h["ncells"] * 8
+    for t in h["tiles"]:
+        ids = np.frombuffer(buf, np.uint32, t["n"] * 2, ids_off)
+        bits = np.frombuffer(buf, np.uint8, t["n"] * h["nbytes"], bits_off).reshape(t["n"], h["nbytes"])
+        ids_off += t["n"] * 8
+        bits_off += t["n"] * h["nbytes"]
+        cells = [f"{(int(ids[2 * i]) << 32) | int(ids[2 * i + 1]):x}" for i in range(t["n"])]
+        out[(t["tile"], t["k"])] = (cells, bits)
+    return h, out
+
+
+def test_freshness_tiles_match_grid(service):
+    lat, lon = 48.85, 2.35
+    keys = ["40115:0", "39634:0", "40697:0"]
+    t1 = h3.latlng_to_cell(lat, lon, 1)
+    t2 = h3.latlng_to_cell(lat, lon, 2)
+    kw = dict(lookback_h=24, lookahead_h=0, asset_keys=keys, mode="last")
+    h, tiles = _decode_tiles(service.freshness_tiles([f"{t1}:3", f"{t2}:2"], T0, T0 + DAY, **kw))
+    assert {m["res"] for m in h["tiles"]} == {4}
+    cells_a, bits_a = tiles[(t1, 3)]
+    cells_b, bits_b = tiles[(t2, 2)]
+    assert len(cells_a) == 343 and len(cells_b) == 49
+    assert all(h3.get_resolution(c) == 4 for c in cells_a + cells_b)
+    # Same cells computed through the gridded endpoint give identical bitsets.
+    bbox = (lon - 6, lat - 4, lon + 6, lat + 4)
+    hg, grid_cells, grid_bits = _decode_fresh(service.freshness(T0, T0 + DAY, res=4, bbox=bbox, **kw))
+    assert hg["nbytes"] == h["nbytes"]
+    gi = {c: i for i, c in enumerate(grid_cells)}
+    common = [c for c in cells_a if c in gi]
+    assert len(common) > 200
+    for c in common:
+        assert (bits_a[cells_a.index(c)] == grid_bits[gi[c]]).all()
+    for c in cells_b:
+        assert (bits_b[cells_b.index(c)] == bits_a[cells_a.index(c)]).all()
+    assert bits_a.any()
+    # Cached: a second request computes nothing.
+    h2, _ = _decode_tiles(service.freshness_tiles([f"{t1}:3"], T0, T0 + DAY, **kw))
+    assert h2["computed_cells"] == 0
+
+
+def test_freshness_tiles_validation(service):
+    with pytest.raises(ValueError):
+        service.freshness_tiles(["not-a-cell:3"], T0, T0 + DAY)
+    deep = h3.latlng_to_cell(0, 0, 8)
+    with pytest.raises(ValueError):
+        service.freshness_tiles([f"{deep}:2"], T0, T0 + DAY)

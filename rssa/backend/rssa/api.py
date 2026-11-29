@@ -113,6 +113,10 @@ class FreshReq(Filters):
     require_daylight: bool = True
 
 
+class TilesReq(FreshReq):
+    tiles: list[str]
+
+
 class CellReq(FreshReq):
     h3: str
     t: float
@@ -241,6 +245,18 @@ async def freshness(req: FreshReq):
         svc.freshness, req.view_start, req.view_end, req.lookback_h, req.lookahead_h, req.res, bbox,
         req.classes, req.asset_keys, req.norads, req.include_estimated, req.cap_off_nadir,
         req.min_el, req.sun_min, req.require_daylight, req.mode, req.types,
+    )
+    return Response(buf, media_type="application/octet-stream")
+
+
+@app.post("/api/freshness/tiles")
+async def freshness_tiles(req: TilesReq):
+    """Level-of-detail freshness: bitsets for the children of each requested H3 tile."""
+    svc = _svc()
+    buf = await run_in_threadpool(
+        svc.freshness_tiles, req.tiles, req.view_start, req.view_end, req.lookback_h,
+        req.lookahead_h, req.classes, req.asset_keys, req.norads, req.include_estimated,
+        req.cap_off_nadir, req.min_el, req.sun_min, req.require_daylight, req.mode, req.types,
     )
     return Response(buf, media_type="application/octet-stream")
 
