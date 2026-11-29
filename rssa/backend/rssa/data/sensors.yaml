@@ -1,0 +1,1563 @@
+# RSSA sensor catalogue
+#
+# Maps satellites (by regex on the CelesTrak OBJECT_NAME, upper case) to the
+# sensors they carry. The first entry whose pattern matches wins.
+#
+# Values are public specifications (operator data sheets, ESA eoPortal, WMO
+# OSCAR, CEOS MIM, press releases) rounded to what matters for access geometry.
+# They are approximate. `confidence` is the catalogue author's confidence in the
+# numbers: high (published by the operator), medium (secondary sources or older
+# figures), low (open-source analysis / educated estimate). Sensors marked
+# `est: true` are best guesses and are shown as "estimated" in the app.
+#
+# Sensor fields
+#   type     optical | multispectral | hyperspectral | sar | thermal | video |
+#            weather | atmospheric | microwave | altimeter | lidar | rf | recon
+#   gsd      best nadir ground sample distance, m (SAR: best resolution of mode set)
+#   gsd_ms   multispectral GSD, m (optical)
+#   swath    nadir swath width, km
+#   for      field of regard: maximum off-nadir angle reachable by pointing, deg.
+#            Omitted = fixed (nadir) swath only.
+#   inc      SAR accessible incidence range [min, max], deg
+#   look     SAR look side: right | left | both
+#   band     SAR frequency band
+#   min_el   minimum elevation of the satellite seen from the target, deg
+#            (used for RF collection; defaults to 0)
+#   daylight needs sunlight at the target (defaults: true for optical,
+#            multispectral, hyperspectral, video, atmospheric; false otherwise)
+#   bands    free text
+
+# --------------------------------------------------------------- Vantor / Maxar
+- name: WorldView-1
+  match: ['^WORLDVIEW-1']
+  operator: Vantor (Maxar)
+  country: USA
+  confidence: high
+  sensors:
+    - {id: WV60, type: optical, gsd: 0.5, swath: 17.6, for: 45, bands: PAN}
+
+- name: WorldView-2
+  match: ['^WORLDVIEW-2']
+  operator: Vantor (Maxar)
+  country: USA
+  confidence: high
+  sensors:
+    - {id: WV110, type: optical, gsd: 0.46, gsd_ms: 1.84, swath: 16.4, for: 45, bands: PAN + 8 VNIR}
+
+- name: WorldView-3
+  match: ['^WORLDVIEW-3']
+  operator: Vantor (Maxar)
+  country: USA
+  confidence: high
+  sensors:
+    - {id: WV-3 PAN/VNIR, type: optical, gsd: 0.31, gsd_ms: 1.24, swath: 13.1, for: 45, bands: PAN + 8 VNIR}
+    - {id: WV-3 SWIR, type: multispectral, gsd: 3.7, swath: 13.1, for: 45, bands: 8 SWIR}
+
+- name: WorldView Legion
+  match: ['^LEGION \d']
+  operator: Vantor (Maxar)
+  country: USA
+  confidence: medium
+  sensors:
+    - {id: Legion imager, type: optical, gsd: 0.29, gsd_ms: 1.16, swath: 9.3, for: 45, bands: PAN + 8 VNIR}
+
+- name: GeoEye-1
+  match: ['^GEOEYE 1']
+  operator: Vantor (Maxar)
+  country: USA
+  confidence: high
+  sensors:
+    - {id: GIS, type: optical, gsd: 0.41, gsd_ms: 1.65, swath: 15.2, for: 45, bands: PAN + 4 VNIR}
+
+# ---------------------------------------------------------------------- Airbus
+- name: Pleiades Neo
+  match: ['^PLEIADES NEO']
+  operator: Airbus Defence and Space
+  country: France
+  confidence: high
+  sensors:
+    - {id: Pleiades Neo imager, type: optical, gsd: 0.3, gsd_ms: 1.2, swath: 14, for: 45, bands: PAN + 6 VNIR}
+
+- name: Pleiades
+  match: ['^PLEIADES 1']
+  operator: Airbus Defence and Space / CNES
+  country: France
+  confidence: high
+  sensors:
+    - {id: HiRI, type: optical, gsd: 0.7, gsd_ms: 2.8, swath: 20, for: 47, bands: PAN + 4 VNIR (0.5 m product)}
+
+- name: SPOT 6/7
+  match: ['^SPOT [67]']
+  operator: Airbus Defence and Space
+  country: France
+  confidence: high
+  sensors:
+    - {id: NAOMI, type: optical, gsd: 1.5, gsd_ms: 6, swath: 60, for: 45, bands: PAN + 4 VNIR}
+
+- name: CO3D
+  match: ['^CO3D']
+  operator: CNES / Airbus
+  country: France
+  confidence: medium
+  sensors:
+    - {id: CO3D imager, type: optical, gsd: 0.5, swath: 7, for: 30, bands: PAN + RGB-NIR stereo}
+
+- name: DMC3 / TripleSat
+  match: ['^DMC3']
+  operator: 21AT / SSTL
+  country: China / UK
+  confidence: medium
+  sensors:
+    - {id: VHRI-100, type: optical, gsd: 0.8, gsd_ms: 3.2, swath: 23, for: 45, bands: PAN + 4 VNIR}
+
+- name: PerúSAT-1
+  match: ['^PERUSAT']
+  operator: CONIDA
+  country: Peru
+  confidence: high
+  sensors:
+    - {id: NAOMI, type: optical, gsd: 0.7, gsd_ms: 2.8, swath: 14.5, for: 45}
+
+# ---------------------------------------------------------------------- Planet
+- name: SkySat
+  match: ['^SKYSAT']
+  operator: Planet
+  country: USA
+  confidence: medium
+  sensors:
+    - {id: SkySat camera, type: optical, gsd: 0.5, gsd_ms: 0.72, swath: 5.5, for: 30, bands: PAN + 4 VNIR + video}
+
+- name: PlanetScope SuperDove
+  match: ['^FLOCK']
+  operator: Planet
+  country: USA
+  confidence: high
+  sensors:
+    - {id: PSB.SD, type: multispectral, gsd: 3.7, swath: 32.5, bands: 8 VNIR (3 m product)}
+
+- name: Pelican
+  match: ['^PELICAN']
+  operator: Planet
+  country: USA
+  confidence: low
+  sensors:
+    - {id: Pelican imager, type: optical, gsd: 0.5, swath: 8, for: 45, est: true}
+
+- name: Tanager
+  match: ['^TANAGER']
+  operator: Planet / Carbon Mapper
+  country: USA
+  confidence: medium
+  sensors:
+    - {id: Tanager HSI, type: hyperspectral, gsd: 30, swath: 18, for: 30, bands: 400-2500 nm, ~5 nm}
+
+# -------------------------------------------------------------------- BlackSky
+- name: BlackSky Gen-3
+  match: ['^GLOBAL-3\d']
+  operator: BlackSky
+  country: USA
+  confidence: low
+  sensors:
+    - {id: Gen-3 imager, type: optical, gsd: 0.35, swath: 7, for: 45, est: true}
+
+- name: BlackSky Gen-2
+  match: ['^GLOBAL-\d']
+  operator: BlackSky
+  country: USA
+  confidence: medium
+  sensors:
+    - {id: Gen-2 imager, type: optical, gsd: 1.0, swath: 6, for: 45, bands: RGB + PAN}
+
+# ------------------------------------------------------------------- Satellogic
+- name: Satellogic NewSat
+  match: ['^NUSAT']
+  operator: Satellogic
+  country: Argentina / USA
+  confidence: medium
+  sensors:
+    - {id: Multispectral camera, type: optical, gsd: 0.7, swath: 5, for: 30, bands: RGB + NIR + PAN}
+
+# ------------------------------------------------------------------ Axelspace
+- name: GRUS
+  match: ['^GRUS']
+  operator: Axelspace
+  country: Japan
+  confidence: medium
+  sensors:
+    - {id: GRUS camera, type: multispectral, gsd: 2.5, swath: 57, for: 30, bands: PAN + 5 VNIR}
+
+# ---------------------------------------------------------------- Korea (KARI)
+- name: KOMPSAT-2
+  match: ['KOMPSAT-2\)']
+  operator: KARI
+  country: South Korea
+  confidence: high
+  sensors:
+    - {id: MSC, type: optical, gsd: 1.0, gsd_ms: 4, swath: 15, for: 30}
+
+- name: KOMPSAT-3
+  match: ['KOMPSAT-3\)']
+  operator: KARI
+  country: South Korea
+  confidence: high
+  sensors:
+    - {id: AEISS, type: optical, gsd: 0.55, gsd_ms: 2.2, swath: 16, for: 45}
+
+- name: KOMPSAT-3A
+  match: ['^KOMPSAT-3A']
+  operator: KARI
+  country: South Korea
+  confidence: high
+  sensors:
+    - {id: AEISS-A, type: optical, gsd: 0.55, gsd_ms: 2.2, swath: 12, for: 45}
+    - {id: IIS (MWIR), type: thermal, gsd: 5.5, swath: 12, for: 45}
+
+- name: KOMPSAT-5
+  match: ['KOMPSAT-5\)']
+  operator: KARI
+  country: South Korea
+  confidence: medium
+  sensors:
+    - {id: COSI, type: sar, band: X, gsd: 1, swath: 30, inc: [20, 45], look: right}
+
+- name: KOMPSAT-7
+  match: ['^KOMPSAT-7']
+  operator: KARI
+  country: South Korea
+  confidence: medium
+  sensors:
+    - {id: AEISS-HR, type: optical, gsd: 0.3, gsd_ms: 1.2, swath: 15, for: 45}
+
+- name: CAS500-1/2
+  match: ['^CAS500-[12]']
+  operator: KARI / KAI
+  country: South Korea
+  confidence: medium
+  sensors:
+    - {id: AEISS-C, type: optical, gsd: 0.5, gsd_ms: 2, swath: 12, for: 45}
+
+- name: CAS500-4 (agriculture & forestry)
+  match: ['^CAS500-4']
+  operator: KARI
+  country: South Korea
+  confidence: medium
+  sensors:
+    - {id: AGRI camera, type: multispectral, gsd: 5, swath: 120}
+
+- name: NEONSAT
+  match: ['^NEONSAT']
+  operator: KAIST SaTReC
+  country: South Korea
+  confidence: medium
+  sensors:
+    - {id: NEONSAT camera, type: optical, gsd: 1.0, gsd_ms: 4, swath: 10.6, for: 30}
+
+- name: GEO-KOMPSAT-2A
+  match: ['^GEO-KOMPSAT-2A']
+  operator: KMA
+  country: South Korea
+  confidence: high
+  sensors:
+    - {id: AMI, type: weather, gsd: 500, swath: 12000, for: 8.7, bands: 16 VIS/IR, full disk}
+
+- name: GEO-KOMPSAT-2B
+  match: ['^GEO-KOMPSAT-2B']
+  operator: KIOST / NIER
+  country: South Korea
+  confidence: high
+  sensors:
+    - {id: GOCI-II, type: multispectral, gsd: 250, swath: 2500, for: 8.7, bands: 12 ocean colour}
+    - {id: GEMS, type: atmospheric, gsd: 3500, swath: 5000, for: 8.7}
+
+# ---------------------------------------------------------------------- Japan
+- name: ALOS-4 (DAICHI-4)
+  match: ['^ALOS-4']
+  operator: JAXA
+  country: Japan
+  confidence: high
+  sensors:
+    - {id: PALSAR-3, type: sar, band: L, gsd: 3, swath: 200, inc: [8, 70], look: both}
+
+- name: ALOS-2 (DAICHI-2)
+  match: ['^ALOS-2']
+  operator: JAXA
+  country: Japan
+  confidence: high
+  sensors:
+    - {id: PALSAR-2, type: sar, band: L, gsd: 3, swath: 50, inc: [8, 70], look: both}
+
+- name: ASNARO-2
+  match: ['^ASNARO-2']
+  operator: NEC
+  country: Japan
+  confidence: medium
+  sensors:
+    - {id: X-band SAR, type: sar, band: X, gsd: 1, swath: 12, inc: [15, 45], look: both}
+
+- name: ASNARO-1
+  match: ['^ASNARO$']
+  operator: NEC
+  country: Japan
+  confidence: medium
+  sensors:
+    - {id: OPS, type: optical, gsd: 0.5, gsd_ms: 2, swath: 10, for: 45}
+
+- name: QPS-SAR
+  match: ['^QPS-SAR']
+  operator: iQPS
+  country: Japan
+  confidence: medium
+  sensors:
+    - {id: QPS X-band SAR, type: sar, band: X, gsd: 0.46, swath: 7, inc: [15, 45], look: both}
+
+- name: StriX
+  match: ['^STRIX']
+  operator: Synspective
+  country: Japan
+  confidence: medium
+  sensors:
+    - {id: StriX SAR, type: sar, band: X, gsd: 1, swath: 10, inc: [15, 45], look: both}
+
+- name: GOSAT
+  match: ['^GOSAT \(IBUKI\)', '^GOSAT 2']
+  operator: JAXA / NIES / MOE
+  country: Japan
+  confidence: high
+  sensors:
+    - {id: TANSO-FTS, type: atmospheric, gsd: 10500, swath: 790, for: 35, bands: CO2 / CH4 SWIR}
+
+- name: GOSAT-GW
+  match: ['^GOSAT-GW']
+  operator: JAXA / NIES / MOE
+  country: Japan
+  confidence: medium
+  sensors:
+    - {id: AMSR3, type: microwave, gsd: 5000, swath: 1530}
+    - {id: TANSO-3, type: atmospheric, gsd: 3000, swath: 911}
+
+- name: GCOM-C (SHIKISAI)
+  match: ['^GCOM-C']
+  operator: JAXA
+  country: Japan
+  confidence: high
+  sensors:
+    - {id: SGLI VNR, type: multispectral, gsd: 250, swath: 1150}
+    - {id: SGLI IRS, type: thermal, gsd: 500, swath: 1400}
+
+- name: GCOM-W (SHIZUKU)
+  match: ['^GCOM-W']
+  operator: JAXA
+  country: Japan
+  confidence: high
+  sensors:
+    - {id: AMSR2, type: microwave, gsd: 5000, swath: 1450}
+
+- name: Himawari
+  match: ['^HIMAWARI']
+  operator: JMA
+  country: Japan
+  confidence: high
+  sensors:
+    - {id: AHI, type: weather, gsd: 500, swath: 12000, for: 8.7, bands: 16 VIS/IR, full disk every 10 min}
+
+# ----------------------------------------------------------------------- ESA / EU
+- name: Sentinel-1
+  match: ['^SENTINEL-1']
+  operator: ESA / Copernicus
+  country: EU
+  confidence: high
+  sensors:
+    - {id: C-SAR, type: sar, band: C, gsd: 5, swath: 250, inc: [19, 47], look: right, bands: IW 5x20 m / SM 5x5 m / EW 20x40 m}
+
+- name: Sentinel-2
+  match: ['^SENTINEL-2']
+  operator: ESA / Copernicus
+  country: EU
+  confidence: high
+  sensors:
+    - {id: MSI, type: multispectral, gsd: 10, swath: 290, bands: 13 VNIR/SWIR (10/20/60 m)}
+
+- name: Sentinel-3
+  match: ['^SENTINEL-3']
+  operator: ESA / EUMETSAT
+  country: EU
+  confidence: high
+  sensors:
+    - {id: OLCI, type: multispectral, gsd: 300, swath: 1270, bands: 21 VNIR}
+    - {id: SLSTR, type: thermal, gsd: 500, swath: 1420, bands: VIS/SWIR 500 m, TIR 1 km}
+
+- name: Sentinel-5P
+  match: ['^SENTINEL-5P']
+  operator: ESA / Copernicus
+  country: EU
+  confidence: high
+  sensors:
+    - {id: TROPOMI, type: atmospheric, gsd: 5500, swath: 2600, bands: UV-VIS-NIR-SWIR spectrometer}
+
+- name: Sentinel-6
+  match: ['^SENTINEL-6']
+  operator: ESA / EUMETSAT / NASA / NOAA
+  country: EU / USA
+  confidence: high
+  sensors:
+    - {id: Poseidon-4, type: altimeter, gsd: 300, swath: 20}
+
+- name: EarthCARE
+  match: ['^EARTHCARE']
+  operator: ESA / JAXA
+  country: EU / Japan
+  confidence: high
+  sensors:
+    - {id: MSI, type: multispectral, gsd: 500, swath: 150}
+    - {id: ATLID / CPR, type: lidar, gsd: 30, swath: 1}
+
+- name: BIOMASS
+  match: ['^BIOMASS']
+  operator: ESA
+  country: EU
+  confidence: medium
+  sensors:
+    - {id: P-band SAR, type: sar, band: P, gsd: 50, swath: 50, inc: [23, 35], look: left}
+
+- name: PROBA-V
+  match: ['^PROBA-V']
+  operator: ESA / BELSPO
+  country: Belgium
+  confidence: high
+  sensors:
+    - {id: Vegetation, type: multispectral, gsd: 100, swath: 2250}
+
+- name: PROBA-1
+  match: ['^PROBA-1']
+  operator: ESA
+  country: EU
+  confidence: medium
+  sensors:
+    - {id: CHRIS, type: hyperspectral, gsd: 17, swath: 14, for: 30}
+
+- name: PRISMA
+  match: ['^PRISMA']
+  operator: ASI
+  country: Italy
+  confidence: high
+  sensors:
+    - {id: PRISMA HSI, type: hyperspectral, gsd: 30, swath: 30, for: 21, bands: 239 bands 400-2500 nm + 5 m PAN}
+
+- name: EnMAP
+  match: ['^ENMAP']
+  operator: DLR
+  country: Germany
+  confidence: high
+  sensors:
+    - {id: HSI, type: hyperspectral, gsd: 30, swath: 30, for: 30, bands: 246 bands 420-2450 nm}
+
+- name: COSMO-SkyMed Second Generation
+  match: ['^CSG-']
+  operator: ASI / Italian MoD
+  country: Italy
+  confidence: high
+  sensors:
+    - {id: CSG SAR-2000 NG, type: sar, band: X, gsd: 0.35, swath: 40, inc: [20, 60], look: both}
+
+- name: COSMO-SkyMed
+  match: ['^COSMO-SKYMED']
+  operator: ASI / Italian MoD
+  country: Italy
+  confidence: high
+  sensors:
+    - {id: SAR-2000, type: sar, band: X, gsd: 1, swath: 40, inc: [20, 60], look: both}
+
+- name: TerraSAR-X / TanDEM-X
+  match: ['^TERRASAR-X', '^TANDEM-X']
+  operator: DLR / Airbus
+  country: Germany
+  confidence: high
+  sensors:
+    - {id: TSX-SAR, type: sar, band: X, gsd: 0.25, swath: 30, inc: [15, 60], look: right, bands: Staring spotlight 0.25 m / SM 3 m / ScanSAR 100 km}
+
+- name: PAZ
+  match: ['^PAZ$']
+  operator: Hisdesat
+  country: Spain
+  confidence: high
+  sensors:
+    - {id: PAZ SAR, type: sar, band: X, gsd: 0.25, swath: 30, inc: [15, 60], look: right}
+
+- name: SAR-Lupe
+  match: ['^SAR-LUPE']
+  operator: Bundeswehr
+  country: Germany
+  confidence: low
+  sensors:
+    - {id: X-band SAR, type: sar, band: X, gsd: 0.5, swath: 8, inc: [20, 55], look: both, est: true}
+
+- name: ICEYE
+  match: ['^ICEYE']
+  operator: ICEYE
+  country: Finland
+  confidence: high
+  sensors:
+    - {id: ICEYE SAR, type: sar, band: X, gsd: 0.5, swath: 30, inc: [15, 35], look: both, bands: Spot 0.5 m / Strip 3 m / Scan 15 m 100 km}
+
+- name: IRIDE HEO
+  match: ['^IRIDE-MS2-HEO']
+  operator: ASI / ESA (Argotec)
+  country: Italy
+  confidence: low
+  sensors:
+    - {id: HEO imager, type: multispectral, gsd: 3, swath: 15, for: 30, est: true}
+
+- name: IRIDE Eaglet II
+  match: ['^IRIDE-MS1-EAGLET']
+  operator: ASI / ESA (OHB Italia)
+  country: Italy
+  confidence: low
+  sensors:
+    - {id: Eaglet imager, type: multispectral, gsd: 4.5, swath: 20, for: 30, est: true}
+
+- name: Deimos-2
+  match: ['^DEIMOS-2']
+  operator: Deimos Imaging (EOS Data Analytics)
+  country: Spain
+  confidence: high
+  sensors:
+    - {id: HiRAIS, type: optical, gsd: 0.75, gsd_ms: 3, swath: 12, for: 45}
+
+- name: Deimos-1 / UK-DMC 2
+  match: ['^DEIMOS-1', '^UK-DMC 2']
+  operator: Deimos / SSTL
+  country: Spain / UK
+  confidence: high
+  sensors:
+    - {id: SLIM6, type: multispectral, gsd: 22, swath: 650}
+
+- name: NovaSAR-1
+  match: ['^NOVASAR']
+  operator: SSTL / UKSA
+  country: UK
+  confidence: medium
+  sensors:
+    - {id: S-band SAR, type: sar, band: S, gsd: 6, swath: 20, inc: [15, 73], look: right}
+
+- name: MetOp (first generation)
+  match: ['^METOP-[BC]']
+  operator: EUMETSAT
+  country: EU
+  confidence: high
+  sensors:
+    - {id: AVHRR/3, type: weather, gsd: 1100, swath: 2900}
+
+- name: MetOp-SG A
+  match: ['^METOP-SG']
+  operator: EUMETSAT
+  country: EU
+  confidence: high
+  sensors:
+    - {id: METimage, type: weather, gsd: 500, swath: 2670}
+    - {id: Sentinel-5, type: atmospheric, gsd: 7500, swath: 2670}
+
+- name: Meteosat Third Generation Imager
+  match: ['MTG-I\d', '^MTG-I']
+  operator: EUMETSAT
+  country: EU
+  confidence: high
+  sensors:
+    - {id: FCI, type: weather, gsd: 500, swath: 12000, for: 8.7, bands: 16 channels, full disk}
+
+- name: Meteosat Second Generation
+  match: ['^METEOSAT-(9|10|11)']
+  operator: EUMETSAT
+  country: EU
+  confidence: high
+  sensors:
+    - {id: SEVIRI, type: weather, gsd: 1000, swath: 12000, for: 8.7, bands: 12 channels (HRV 1 km)}
+
+- name: MTG-S (sounder)
+  match: ['^MTG-S']
+  operator: EUMETSAT
+  country: EU
+  confidence: high
+  sensors:
+    - {id: IRS / Sentinel-4, type: atmospheric, gsd: 4000, swath: 12000, for: 8.7}
+
+- name: Helios 2
+  match: ['^HELIOS$']
+  operator: French MoD
+  country: France
+  confidence: low
+  sensors:
+    - {id: HRZ, type: optical, gsd: 0.35, swath: 10, for: 30, est: true}
+
+- name: KhalifaSat
+  match: ['^KHALIFASAT']
+  operator: MBRSC
+  country: UAE
+  confidence: medium
+  sensors:
+    - {id: KHCS, type: optical, gsd: 0.7, gsd_ms: 2.8, swath: 12, for: 45}
+
+- name: MBZ-SAT
+  match: ['^MBZ-SAT']
+  operator: MBRSC
+  country: UAE
+  confidence: medium
+  sensors:
+    - {id: HiRAIS, type: optical, gsd: 0.35, gsd_ms: 1.4, swath: 12, for: 45}
+
+- name: DubaiSat-2
+  match: ['^DUBAISAT-2']
+  operator: MBRSC
+  country: UAE
+  confidence: high
+  sensors:
+    - {id: HiRAIS, type: optical, gsd: 1, gsd_ms: 4, swath: 12, for: 45}
+
+- name: DubaiSat-1
+  match: ['^DUBAISAT-1']
+  operator: MBRSC
+  country: UAE
+  confidence: medium
+  sensors:
+    - {id: DMAC, type: optical, gsd: 2.5, gsd_ms: 5, swath: 20, for: 30}
+
+- name: EROS-C3
+  match: ['^EROS C']
+  operator: ImageSat International
+  country: Israel
+  confidence: medium
+  sensors:
+    - {id: Jupiter camera, type: optical, gsd: 0.3, gsd_ms: 1.2, swath: 11, for: 45}
+
+- name: Göktürk-1
+  match: ['^GOKTURK 1']
+  operator: Turkish MoD
+  country: Türkiye
+  confidence: medium
+  sensors:
+    - {id: Göktürk-1 imager, type: optical, gsd: 0.5, gsd_ms: 2, swath: 20, for: 45}
+
+- name: Göktürk-2
+  match: ['^GOKTURK 2']
+  operator: Turkish MoD / TÜBİTAK
+  country: Türkiye
+  confidence: medium
+  sensors:
+    - {id: Göktürk-2 imager, type: optical, gsd: 2.5, gsd_ms: 5, swath: 20, for: 30}
+
+- name: RASAT
+  match: ['^RASAT']
+  operator: TÜBİTAK UZAY
+  country: Türkiye
+  confidence: medium
+  sensors:
+    - {id: OIS, type: multispectral, gsd: 7.5, swath: 30}
+
+- name: Alsat-2
+  match: ['^ALSAT-2']
+  operator: ASAL
+  country: Algeria
+  confidence: high
+  sensors:
+    - {id: NAOMI, type: optical, gsd: 2.5, gsd_ms: 10, swath: 17.5, for: 30}
+
+- name: Alsat-1B
+  match: ['^ALSAT-1B']
+  operator: ASAL
+  country: Algeria
+  confidence: medium
+  sensors:
+    - {id: SLIM6, type: multispectral, gsd: 12, swath: 140}
+
+- name: Mohammed VI
+  match: ['^MOHAMMED VI']
+  operator: Royal Moroccan Armed Forces
+  country: Morocco
+  confidence: medium
+  sensors:
+    - {id: HiRI-class imager, type: optical, gsd: 0.7, gsd_ms: 2.8, swath: 20, for: 45}
+
+- name: NigeriaSat-2
+  match: ['^NIGERIASAT-2']
+  operator: NASRDA
+  country: Nigeria
+  confidence: medium
+  sensors:
+    - {id: VHRI, type: optical, gsd: 2.5, gsd_ms: 5, swath: 20, for: 30}
+
+- name: NigeriaSat-X
+  match: ['^NIGERIASAT-X']
+  operator: NASRDA
+  country: Nigeria
+  confidence: medium
+  sensors:
+    - {id: SLIM6, type: multispectral, gsd: 22, swath: 600}
+
+- name: VRSS-2
+  match: ['^VRSS-2']
+  operator: ABAE
+  country: Venezuela
+  confidence: medium
+  sensors:
+    - {id: HRC, type: optical, gsd: 1, gsd_ms: 4, swath: 30, for: 35}
+
+- name: VRSS-1
+  match: ['^VRSS-1']
+  operator: ABAE
+  country: Venezuela
+  confidence: medium
+  sensors:
+    - {id: PMC, type: optical, gsd: 2.5, gsd_ms: 10, swath: 57, for: 35}
+
+- name: FORMOSAT-5
+  match: ['^FORMOSAT-5']
+  operator: TASA
+  country: Taiwan
+  confidence: high
+  sensors:
+    - {id: RSI, type: optical, gsd: 2, gsd_ms: 4, swath: 24, for: 45}
+
+- name: SSOT (FASat-Charlie)
+  match: ['^SSOT']
+  operator: Chilean Air Force
+  country: Chile
+  confidence: medium
+  sensors:
+    - {id: NAOMI, type: optical, gsd: 1.45, gsd_ms: 5.8, swath: 10, for: 30}
+
+- name: THEOS-2
+  match: ['^THEOS-2']
+  operator: GISTDA
+  country: Thailand
+  confidence: medium
+  sensors:
+    - {id: THEOS-2 imager, type: optical, gsd: 0.5, gsd_ms: 2, swath: 10.3, for: 45}
+
+- name: THEOS
+  match: ['^THEOS$']
+  operator: GISTDA
+  country: Thailand
+  confidence: medium
+  sensors:
+    - {id: PAN/MS, type: optical, gsd: 2, gsd_ms: 15, swath: 22, for: 45}
+
+- name: KazEOSat-1
+  match: ['^KAZEOSAT 1']
+  operator: Ghalam / KGS
+  country: Kazakhstan
+  confidence: medium
+  sensors:
+    - {id: NAOMI, type: optical, gsd: 1, gsd_ms: 4, swath: 20, for: 35}
+
+- name: KazEOSat-2
+  match: ['^KAZEOSAT 2']
+  operator: Ghalam / KGS
+  country: Kazakhstan
+  confidence: medium
+  sensors:
+    - {id: KEIS, type: multispectral, gsd: 6.5, swath: 77}
+
+- name: LAPAN-A3
+  match: ['^LAPAN-A3']
+  operator: BRIN (LAPAN)
+  country: Indonesia
+  confidence: medium
+  sensors:
+    - {id: Line imager, type: multispectral, gsd: 15, swath: 120}
+
+# ------------------------------------------------------------------- USA (civil)
+- name: Landsat 8/9
+  match: ['^LANDSAT [89]']
+  operator: NASA / USGS
+  country: USA
+  confidence: high
+  sensors:
+    - {id: OLI, type: multispectral, gsd: 15, gsd_ms: 30, swath: 185, bands: PAN + 8 VNIR/SWIR}
+    - {id: TIRS, type: thermal, gsd: 100, swath: 185, bands: 2 TIR}
+
+- name: Terra
+  match: ['^TERRA$']
+  operator: NASA
+  country: USA
+  confidence: high
+  sensors:
+    - {id: MODIS, type: multispectral, gsd: 250, swath: 2330, bands: 36 bands (250/500/1000 m)}
+    - {id: ASTER, type: multispectral, gsd: 15, swath: 60, for: 24, bands: VNIR 15 m (SWIR failed), TIR 90 m}
+    - {id: MISR, type: multispectral, gsd: 275, swath: 380}
+
+- name: Aqua
+  match: ['^AQUA$']
+  operator: NASA
+  country: USA
+  confidence: high
+  sensors:
+    - {id: MODIS, type: multispectral, gsd: 250, swath: 2330}
+    - {id: AMSR-E/AIRS, type: microwave, gsd: 13500, swath: 1650}
+
+- name: Aura
+  match: ['^AURA$']
+  operator: NASA
+  country: USA
+  confidence: high
+  sensors:
+    - {id: OMI, type: atmospheric, gsd: 13000, swath: 2600}
+
+- name: Suomi NPP / JPSS
+  match: ['^SUOMI NPP', '^NOAA 2[01]']
+  operator: NOAA / NASA
+  country: USA
+  confidence: high
+  sensors:
+    - {id: VIIRS, type: weather, gsd: 375, swath: 3040, bands: 22 bands incl. Day/Night Band}
+
+- name: POES
+  match: ['^NOAA 1[5-9]']
+  operator: NOAA
+  country: USA
+  confidence: high
+  sensors:
+    - {id: AVHRR/3, type: weather, gsd: 1100, swath: 2900}
+
+- name: DMSP
+  match: ['^DMSP']
+  operator: US Space Force
+  country: USA
+  confidence: high
+  sensors:
+    - {id: OLS, type: weather, gsd: 560, swath: 3000}
+
+- name: WSF-M
+  match: ['^WSF-M']
+  operator: US Space Force
+  country: USA
+  confidence: medium
+  sensors:
+    - {id: Microwave imager, type: microwave, gsd: 10000, swath: 1700}
+
+- name: GOES-R series
+  match: ['^GOES (16|17|18|19)']
+  operator: NOAA
+  country: USA
+  confidence: high
+  sensors:
+    - {id: ABI, type: weather, gsd: 500, swath: 12000, for: 8.7, bands: 16 channels, full disk every 10 min}
+
+- name: OCO-2
+  match: ['^OCO 2']
+  operator: NASA / JPL
+  country: USA
+  confidence: high
+  sensors:
+    - {id: OCO spectrometers, type: atmospheric, gsd: 2000, swath: 10}
+
+- name: SMAP
+  match: ['^SMAP$']
+  operator: NASA / JPL
+  country: USA
+  confidence: high
+  sensors:
+    - {id: L-band radiometer, type: microwave, gsd: 36000, swath: 1000}
+
+- name: PACE
+  match: ['^PACE$']
+  operator: NASA
+  country: USA
+  confidence: high
+  sensors:
+    - {id: OCI, type: hyperspectral, gsd: 1000, swath: 2663}
+
+- name: ICESat-2
+  match: ['^ICESAT-2']
+  operator: NASA
+  country: USA
+  confidence: high
+  sensors:
+    - {id: ATLAS, type: lidar, gsd: 13, swath: 6.6, for: 5}
+
+- name: SWOT
+  match: ['^SWOT$']
+  operator: NASA / CNES
+  country: USA / France
+  confidence: medium
+  sensors:
+    - {id: KaRIn, type: sar, band: Ka, gsd: 50, swath: 120, inc: [0.6, 4.0], look: both, bands: Two 50 km swaths}
+
+- name: NISAR
+  match: ['^NISAR']
+  operator: NASA / ISRO
+  country: USA / India
+  confidence: medium
+  sensors:
+    - {id: L-SAR, type: sar, band: L, gsd: 7, swath: 240, inc: [33, 47], look: left}
+    - {id: S-SAR, type: sar, band: S, gsd: 7, swath: 240, inc: [33, 47], look: left}
+
+- name: Altimetry missions
+  match: ['^JASON-3', '^SARAL', '^CRYOSAT', '^HAIYANG-2']
+  operator: various
+  country: various
+  confidence: high
+  sensors:
+    - {id: Radar altimeter, type: altimeter, gsd: 300, swath: 15}
+
+- name: ISS Earth-observing instruments
+  match: ['^ISS \(ZARYA\)']
+  operator: NASA / DLR / JAXA
+  country: International
+  confidence: medium
+  sensors:
+    - {id: EMIT, type: hyperspectral, gsd: 60, swath: 75}
+    - {id: ECOSTRESS, type: thermal, gsd: 70, swath: 384}
+    - {id: DESIS, type: hyperspectral, gsd: 30, swath: 30, for: 15}
+
+- name: Capella
+  match: ['^CAPELLA']
+  operator: Capella Space
+  country: USA
+  confidence: medium
+  sensors:
+    - {id: Capella SAR, type: sar, band: X, gsd: 0.5, swath: 5, inc: [15, 50], look: both, bands: Spot 0.5 m / Strip 1.2 m}
+
+- name: Umbra
+  match: ['^UMBRA']
+  operator: Umbra
+  country: USA
+  confidence: medium
+  sensors:
+    - {id: Umbra SAR, type: sar, band: X, gsd: 0.25, swath: 5, inc: [20, 55], look: both}
+
+- name: GHGSat
+  match: ['^GHGSAT']
+  operator: GHGSat
+  country: Canada
+  confidence: medium
+  sensors:
+    - {id: WAF-P spectrometer, type: atmospheric, gsd: 25, swath: 12, for: 30, bands: CH4 / CO2 SWIR}
+
+- name: RADARSAT Constellation Mission
+  match: ['^RCM-']
+  operator: CSA
+  country: Canada
+  confidence: high
+  sensors:
+    - {id: RCM SAR, type: sar, band: C, gsd: 3, swath: 350, inc: [19, 58], look: right, bands: Spotlight 1x3 m to ScanSAR 500 km}
+
+- name: RADARSAT-2
+  match: ['^RADARSAT-2']
+  operator: MDA
+  country: Canada
+  confidence: high
+  sensors:
+    - {id: RADARSAT-2 SAR, type: sar, band: C, gsd: 1, swath: 500, inc: [10, 60], look: both}
+
+- name: SAOCOM
+  match: ['^SAOCOM']
+  operator: CONAE
+  country: Argentina
+  confidence: high
+  sensors:
+    - {id: L-SAR, type: sar, band: L, gsd: 10, swath: 320, inc: [20, 50], look: right}
+
+- name: OroraTech FOREST
+  match: ['^FOREST']
+  operator: OroraTech
+  country: Germany
+  confidence: medium
+  sensors:
+    - {id: Thermal camera, type: thermal, gsd: 200, swath: 410}
+
+- name: SatVu HotSat
+  match: ['^HOTSAT']
+  operator: SatVu
+  country: UK
+  confidence: medium
+  sensors:
+    - {id: MWIR imager, type: thermal, gsd: 3.5, swath: 3.5, for: 30}
+
+- name: FireSat
+  match: ['FIRESAT']
+  operator: Muon Space / Earth Fire Alliance
+  country: USA
+  confidence: low
+  sensors:
+    - {id: Multispectral IR, type: thermal, gsd: 50, swath: 1500, est: true}
+
+- name: Pixxel Firefly
+  match: ['^FIREFLY-\d']
+  operator: Pixxel
+  country: India
+  confidence: medium
+  sensors:
+    - {id: Firefly HSI, type: hyperspectral, gsd: 5, swath: 40, for: 30, bands: 150+ bands 470-900 nm}
+
+- name: Orbital Sidekick GHOST
+  match: ['^GHOST-\d']
+  operator: Orbital Sidekick
+  country: USA
+  confidence: low
+  sensors:
+    - {id: GHOST HSI, type: hyperspectral, gsd: 8, swath: 20, for: 30, est: true}
+
+- name: Kuva Hyperfield
+  match: ['^HYPERFIELD']
+  operator: Kuva Space
+  country: Finland
+  confidence: low
+  sensors:
+    - {id: Hyperfield HSI, type: hyperspectral, gsd: 25, swath: 50, for: 30, est: true}
+
+- name: AAC hyperspectral
+  match: ['^AAC-HSI']
+  operator: AAC Clyde Space
+  country: Sweden / UK
+  confidence: low
+  sensors:
+    - {id: HSI, type: hyperspectral, gsd: 5, swath: 20, for: 30, est: true}
+
+- name: SBIRS GEO
+  match: ['^SBIRS GEO']
+  operator: US Space Force
+  country: USA
+  confidence: low
+  sensors:
+    - {id: Scanning + staring IR, type: thermal, gsd: 1000, swath: 12000, for: 8.7, est: true, bands: missile-warning SWIR/MWIR}
+
+- name: US NRO / classified
+  match: ['^USA \d']
+  operator: US NRO / DoD
+  country: USA
+  confidence: low
+  sensors:
+    - {id: unknown payload, type: recon, gsd: null, swath: 20, for: 45, est: true}
+
+# ----------------------------------------------------------------------- India
+- name: Cartosat-3
+  match: ['^CARTOSAT-3']
+  operator: ISRO
+  country: India
+  confidence: high
+  sensors:
+    - {id: PAN/MX, type: optical, gsd: 0.25, gsd_ms: 1.13, swath: 16, for: 45}
+
+- name: Cartosat-2 series
+  match: ['^CARTOSAT-2']
+  operator: ISRO
+  country: India
+  confidence: medium
+  sensors:
+    - {id: PAN/MX, type: optical, gsd: 0.65, gsd_ms: 2, swath: 9.6, for: 45}
+
+- name: Cartosat-1
+  match: ['CARTOSAT-1\)']
+  operator: ISRO
+  country: India
+  confidence: medium
+  sensors:
+    - {id: PAN stereo, type: optical, gsd: 2.5, swath: 30, for: 23}
+
+- name: Resourcesat-2/2A
+  match: ['^RESOURCESAT-2']
+  operator: ISRO
+  country: India
+  confidence: high
+  sensors:
+    - {id: LISS-IV, type: multispectral, gsd: 5.8, swath: 70, for: 26}
+    - {id: LISS-III, type: multispectral, gsd: 23.5, swath: 141}
+    - {id: AWiFS, type: multispectral, gsd: 56, swath: 740}
+
+- name: Oceansat
+  match: ['^OCEANSAT-2', '^EOS-6']
+  operator: ISRO
+  country: India
+  confidence: high
+  sensors:
+    - {id: OCM, type: multispectral, gsd: 360, swath: 1420}
+
+- name: RISAT-2B series
+  match: ['^RISAT-2B']
+  operator: ISRO
+  country: India
+  confidence: low
+  sensors:
+    - {id: X-band SAR, type: sar, band: X, gsd: 0.5, swath: 10, inc: [20, 50], look: both, est: true}
+
+- name: EOS-04 (RISAT-1A)
+  match: ['^EOS-4']
+  operator: ISRO
+  country: India
+  confidence: medium
+  sensors:
+    - {id: C-band SAR, type: sar, band: C, gsd: 1, swath: 223, inc: [20, 49], look: both}
+
+- name: EOS-08
+  match: ['^EOS-08']
+  operator: ISRO
+  country: India
+  confidence: low
+  sensors:
+    - {id: EOIR, type: thermal, gsd: 17, swath: 150, est: true}
+
+- name: INSAT-3D series
+  match: ['^INSAT-3D']
+  operator: ISRO / IMD
+  country: India
+  confidence: high
+  sensors:
+    - {id: Imager, type: weather, gsd: 1000, swath: 12000, for: 8.7}
+
+# ------------------------------------------------------------------------- China
+- name: Jilin-1 Kuanfu (wide)
+  match: ['^JILIN-0?1 KUANFU']
+  operator: Chang Guang Satellite Technology
+  country: China
+  confidence: medium
+  sensors:
+    - {id: Kuanfu camera, type: optical, gsd: 0.5, gsd_ms: 2, swath: 150, for: 25}
+
+- name: Jilin-1 Gaofen 02
+  match: ['^JILIN-1 GAOFEN 2']
+  operator: Chang Guang Satellite Technology
+  country: China
+  confidence: medium
+  sensors:
+    - {id: GF02 camera, type: optical, gsd: 0.75, gsd_ms: 3, swath: 40, for: 45}
+
+- name: Jilin-1 Gaofen 03 / 04
+  match: ['^JILIN-1 GAOFEN', '^JILIN GAOFEN']
+  operator: Chang Guang Satellite Technology
+  country: China
+  confidence: medium
+  sensors:
+    - {id: GF03 camera, type: optical, gsd: 0.75, gsd_ms: 3, swath: 17, for: 45, bands: PAN + 4 VNIR + video}
+
+- name: Jilin-1 Shipin (video)
+  match: ['^JILIN-1 0[3-8]$']
+  operator: Chang Guang Satellite Technology
+  country: China
+  confidence: medium
+  sensors:
+    - {id: Video camera, type: video, gsd: 0.92, swath: 11, for: 45}
+
+- name: Jilin-1 (other)
+  match: ['^JILIN']
+  operator: Chang Guang Satellite Technology
+  country: China
+  confidence: low
+  sensors:
+    - {id: Jilin camera, type: optical, gsd: 0.75, swath: 12, for: 45, est: true}
+
+- name: SuperView Neo-2 (SAR)
+  match: ['^SUPERVIEW NEO-2']
+  operator: China Siwei
+  country: China
+  confidence: medium
+  sensors:
+    - {id: X-band SAR, type: sar, band: X, gsd: 0.5, swath: 10, inc: [15, 50], look: both}
+
+- name: SuperView Neo-1
+  match: ['^SUPERVIEW NEO-1']
+  operator: China Siwei
+  country: China
+  confidence: medium
+  sensors:
+    - {id: Neo-1 camera, type: optical, gsd: 0.3, gsd_ms: 1.2, swath: 12, for: 45}
+
+- name: SuperView Neo-3
+  match: ['^SUPERVIEW NEO-3']
+  operator: China Siwei
+  country: China
+  confidence: low
+  sensors:
+    - {id: Neo-3 camera, type: optical, gsd: 0.5, gsd_ms: 2, swath: 130, for: 30, est: true}
+
+- name: SuperView-1
+  match: ['^SUPERVIEW-1']
+  operator: China Siwei
+  country: China
+  confidence: high
+  sensors:
+    - {id: SV-1 camera, type: optical, gsd: 0.5, gsd_ms: 2, swath: 12, for: 45}
+
+- name: Gaofen-1 (PMS + WFV)
+  match: ['^GAOFEN-1$']
+  operator: CNSA / CRESDA
+  country: China
+  confidence: high
+  sensors:
+    - {id: PMS, type: optical, gsd: 2, gsd_ms: 8, swath: 60, for: 35}
+    - {id: WFV, type: multispectral, gsd: 16, swath: 800}
+
+- name: Gaofen-1 02/03/04
+  match: ['^GAOFEN-1 0']
+  operator: CNSA / CRESDA
+  country: China
+  confidence: high
+  sensors:
+    - {id: PMS, type: optical, gsd: 2, gsd_ms: 8, swath: 60, for: 35}
+
+- name: Gaofen-2
+  match: ['^GAOFEN-2$']
+  operator: CNSA / CRESDA
+  country: China
+  confidence: high
+  sensors:
+    - {id: PMS, type: optical, gsd: 0.8, gsd_ms: 3.2, swath: 45, for: 35}
+
+- name: Gaofen-3
+  match: ['^GAOFEN-3']
+  operator: CNSA / CRESDA
+  country: China
+  confidence: high
+  sensors:
+    - {id: C-SAR, type: sar, band: C, gsd: 1, swath: 650, inc: [10, 60], look: both, bands: 12 modes, spotlight 1 m to global 500 m}
+
+- name: Gaofen-4 / Gaofen-13 (GEO staring)
+  match: ['^GAOFEN-4', '^GAOFEN-13']
+  operator: CNSA / CRESDA
+  country: China
+  confidence: medium
+  sensors:
+    - {id: GEO staring camera, type: optical, gsd: 50, swath: 400, for: 8.7}
+
+- name: Gaofen-5
+  match: ['^GAOFEN-5']
+  operator: CNSA / CRESDA
+  country: China
+  confidence: high
+  sensors:
+    - {id: AHSI, type: hyperspectral, gsd: 30, swath: 60}
+    - {id: VIMS, type: thermal, gsd: 40, swath: 60}
+
+- name: Gaofen-6
+  match: ['^GAOFEN-6']
+  operator: CNSA / CRESDA
+  country: China
+  confidence: high
+  sensors:
+    - {id: PMS, type: optical, gsd: 2, gsd_ms: 8, swath: 90}
+    - {id: WFV, type: multispectral, gsd: 16, swath: 800}
+
+- name: Gaofen-7
+  match: ['^GAOFEN-7']
+  operator: CNSA / CRESDA
+  country: China
+  confidence: high
+  sensors:
+    - {id: Stereo camera, type: optical, gsd: 0.65, gsd_ms: 2.6, swath: 20, for: 25}
+
+- name: Gaofen Duomo (multi-mode)
+  match: ['^GAOFEN DUOMO']
+  operator: CNSA
+  country: China
+  confidence: medium
+  sensors:
+    - {id: Multi-mode camera, type: optical, gsd: 0.5, gsd_ms: 2, swath: 15, for: 45}
+
+- name: Gaofen-12 (SAR, defence)
+  match: ['^GAOFEN-12']
+  operator: China (defence)
+  country: China
+  confidence: low
+  sensors:
+    - {id: SAR, type: sar, band: X, gsd: 0.5, swath: 10, inc: [15, 55], look: both, est: true}
+
+- name: Gaofen-8/9/10/11/14 (defence optical)
+  match: ['^GAOFEN-(8|9|10|11|14)']
+  operator: China (defence)
+  country: China
+  confidence: low
+  sensors:
+    - {id: High-resolution camera, type: optical, gsd: 0.5, swath: 15, for: 45, est: true}
+
+- name: Ziyuan-3
+  match: ['^ZIYUAN 3']
+  operator: MNR / LASAC
+  country: China
+  confidence: high
+  sensors:
+    - {id: Three-line stereo + MUX, type: optical, gsd: 2.1, gsd_ms: 5.8, swath: 51, for: 32}
+
+- name: Ziyuan-1 02D/02E
+  match: ['^ZY-1 02']
+  operator: MNR
+  country: China
+  confidence: high
+  sensors:
+    - {id: VNIC, type: multispectral, gsd: 2.5, gsd_ms: 10, swath: 115}
+    - {id: AHSI, type: hyperspectral, gsd: 30, swath: 60}
+
+- name: Ziyuan-1 02C
+  match: ['^ZIYUAN 1-02C']
+  operator: MNR
+  country: China
+  confidence: medium
+  sensors:
+    - {id: HR camera, type: optical, gsd: 2.36, swath: 54, for: 32}
+
+- name: CBERS-4A
+  match: ['^CBERS 4A']
+  operator: CAST / INPE
+  country: China / Brazil
+  confidence: high
+  sensors:
+    - {id: WPM, type: optical, gsd: 2, gsd_ms: 8, swath: 92}
+    - {id: MUX, type: multispectral, gsd: 16.5, swath: 95}
+    - {id: WFI, type: multispectral, gsd: 55, swath: 684}
+
+- name: CBERS-4
+  match: ['^CBERS 4$']
+  operator: CAST / INPE
+  country: China / Brazil
+  confidence: high
+  sensors:
+    - {id: PAN, type: optical, gsd: 5, gsd_ms: 10, swath: 60, for: 32}
+    - {id: MUX, type: multispectral, gsd: 20, swath: 120}
+    - {id: WFI, type: multispectral, gsd: 64, swath: 866}
+
+- name: Huanjing-2 (optical)
+  match: ['^HJ-2[AB]']
+  operator: MEE / CRESDA
+  country: China
+  confidence: high
+  sensors:
+    - {id: CCD, type: multispectral, gsd: 16, swath: 800}
+    - {id: HSI, type: hyperspectral, gsd: 48, swath: 96}
+    - {id: IRS, type: thermal, gsd: 48, swath: 720}
+
+- name: Huanjing-2 (SAR)
+  match: ['^HJ-2[EF]']
+  operator: MEE / CRESDA
+  country: China
+  confidence: medium
+  sensors:
+    - {id: S-band SAR, type: sar, band: S, gsd: 5, swath: 100, inc: [20, 50], look: both}
+
+- name: Huanjing-1
+  match: ['^HUANJING 1']
+  operator: MEE / CRESDA
+  country: China
+  confidence: high
+  sensors:
+    - {id: CCD, type: multispectral, gsd: 30, swath: 720}
+
+- name: Haiyang-1 (ocean colour)
+  match: ['^HAIYANG-1']
+  operator: MNR / NSOAS
+  country: China
+  confidence: high
+  sensors:
+    - {id: CZI, type: multispectral, gsd: 50, swath: 950}
+    - {id: COCTS, type: multispectral, gsd: 1100, swath: 3000}
+
+- name: Fengyun-3
+  match: ['^FENGYUN 3']
+  operator: CMA
+  country: China
+  confidence: high
+  sensors:
+    - {id: MERSI, type: weather, gsd: 250, swath: 2900}
+
+- name: Fengyun-4
+  match: ['^FENGYUN 4']
+  operator: CMA
+  country: China
+  confidence: high
+  sensors:
+    - {id: AGRI, type: weather, gsd: 500, swath: 12000, for: 8.7}
+
+- name: Zhuhai-1 OVS (video)
+  match: ['^ZHUHAI-1 OVS']
+  operator: Zhuhai Orbita
+  country: China
+  confidence: medium
+  sensors:
+    - {id: OVS video camera, type: video, gsd: 0.9, swath: 8, for: 30}
+
+- name: Zhuhai-1 OHS (hyperspectral)
+  match: ['^ZHUHAI-1']
+  operator: Zhuhai Orbita
+  country: China
+  confidence: medium
+  sensors:
+    - {id: OHS, type: hyperspectral, gsd: 10, swath: 150}
+
+- name: Hongtu-1 (PIESAT-1)
+  match: ['^PIESAT-1']
+  operator: PIESAT
+  country: China
+  confidence: medium
+  sensors:
+    - {id: X-band InSAR, type: sar, band: X, gsd: 0.5, swath: 10, inc: [15, 45], look: right}
+
+- name: Hongtu-2 (PIESAT-2)
+  match: ['^PIESAT-2']
+  operator: PIESAT
+  country: China
+  confidence: low
+  sensors:
+    - {id: X-band SAR, type: sar, band: X, gsd: 1, swath: 20, inc: [15, 45], look: right, est: true}
+
+- name: Ludi Tance-1 (L-SAR)
+  match: ['^LUDI TANCE']
+  operator: MNR
+  country: China
+  confidence: high
+  sensors:
+    - {id: L-band SAR, type: sar, band: L, gsd: 3, swath: 400, inc: [10, 60], look: both}
+
+- name: Tianhui-2 (InSAR)
+  match: ['^TIANHUI 2']
+  operator: China (mapping)
+  country: China
+  confidence: medium
+  sensors:
+    - {id: X-band InSAR, type: sar, band: X, gsd: 3, swath: 30, inc: [20, 45], look: right}
+
+- name: Tianhui-1 / 4 / 5 / 6 / 7 (mapping)
+  match: ['^TIANHUI']
+  operator: China (mapping)
+  country: China
+  confidence: low
+  sensors:
+    - {id: Mapping camera, type: optical, gsd: 2, swath: 60, for: 25, est: true}
+
+- name: Yaogan ELINT triplets
+  match: ['^YAOGAN-(9|16|17|20|25|30|31) ']
+  operator: PLA (open-source attribution)
+  country: China
+  confidence: low
+  notes: Groups of three flying in formation; widely assessed as naval ELINT (some groups may carry imaging payloads).
+  sensors:
+    - {id: ELINT receiver, type: rf, gsd: null, swath: 3500, for: 90, min_el: 5, est: true}
+
+- name: Yaogan SAR
+  match: ['^YAOGAN-(1|3|10|13|18|23|29|33|34|42)\b']
+  operator: PLA (open-source attribution)
+  country: China
+  confidence: low
+  sensors:
+    - {id: SAR, type: sar, band: X, gsd: 1, swath: 20, inc: [15, 55], look: both, est: true}
+
+- name: Yaogan-41 (GEO optical)
+  match: ['^YAOGAN-41']
+  operator: PLA (open-source attribution)
+  country: China
+  confidence: low
+  sensors:
+    - {id: GEO telescope, type: optical, gsd: 2.5, swath: 400, for: 8.7, est: true}
+
+- name: Yaogan (payload not attributed)
+  match: ['^YAOGAN']
+  operator: PLA (open-source attribution)
+  country: China
+  confidence: low
+  notes: Military remote-sensing series; individual payloads (optical, SAR or SIGINT) are not publicly attributed.
+  sensors:
+    - {id: Reconnaissance payload, type: recon, gsd: null, swath: 20, for: 45, est: true}
+
+# ------------------------------------------------------------------------ Russia
+- name: Resurs-P
+  match: ['^RESURS-P']
+  operator: Roscosmos
+  country: Russia
+  confidence: medium
+  sensors:
+    - {id: Geoton-L1, type: optical, gsd: 0.7, gsd_ms: 3, swath: 38, for: 45}
+    - {id: GSA hyperspectral, type: hyperspectral, gsd: 30, swath: 30, for: 45}
+    - {id: ShMSA, type: multispectral, gsd: 12, swath: 97}
+
+- name: Kanopus-V
+  match: ['^KANOPUS-V']
+  operator: Roscosmos
+  country: Russia
+  confidence: medium
+  sensors:
+    - {id: PSS/MSS, type: optical, gsd: 2.1, gsd_ms: 10.5, swath: 23, for: 40}
+
+- name: Kondor-FKA
+  match: ['^KONDOR-FKA']
+  operator: Roscosmos
+  country: Russia
+  confidence: medium
+  sensors:
+    - {id: S-band SAR, type: sar, band: S, gsd: 1, swath: 30, inc: [20, 55], look: both}
+
+- name: Obzor-R
+  match: ['^OBZOR-R']
+  operator: Roscosmos
+  country: Russia
+  confidence: low
+  sensors:
+    - {id: X-band SAR, type: sar, band: X, gsd: 1, swath: 30, inc: [20, 55], look: both, est: true}
+
+- name: Aist-2T
+  match: ['^AIST-2T']
+  operator: Roscosmos / Samara
+  country: Russia
+  confidence: low
+  sensors:
+    - {id: Stereo camera, type: optical, gsd: 1.5, swath: 40, for: 30, est: true}
+
+- name: Zorkiy-2M
+  match: ['^ZORKIY']
+  operator: Roscosmos (Gazprom)
+  country: Russia
+  confidence: low
+  sensors:
+    - {id: Camera, type: optical, gsd: 1, swath: 20, for: 30, est: true}
+
+- name: Meteor-M
+  match: ['^METEOR-M']
+  operator: Roshydromet
+  country: Russia
+  confidence: high
+  sensors:
+    - {id: MSU-MR, type: weather, gsd: 1000, swath: 2900}
+    - {id: KMSS, type: multispectral, gsd: 60, swath: 900}
+
+- name: Elektro-L / Arktika-M
+  match: ['^ELEKTRO-L', '^ARKTIKA-M']
+  operator: Roshydromet
+  country: Russia
+  confidence: high
+  sensors:
+    - {id: MSU-GS, type: weather, gsd: 1000, swath: 12000, for: 9}
+
+# --------------------------------------------------------- RF / maritime collection
+- name: HawkEye 360
+  match: ['^HAWK-']
+  operator: HawkEye 360
+  country: USA
+  confidence: medium
+  sensors:
+    - {id: RF geolocation, type: rf, gsd: null, swath: 2000, for: 90, min_el: 10}
+
+- name: Unseenlabs BRO
+  match: ['^BRO-\d']
+  operator: Unseenlabs
+  country: France
+  confidence: medium
+  sensors:
+    - {id: RF geolocation, type: rf, gsd: null, swath: 2000, for: 90, min_el: 10}
+
+- name: Kleos Scouting
+  match: ['^KSM1-']
+  operator: Kleos Space
+  country: Luxembourg
+  confidence: medium
+  sensors:
+    - {id: RF geolocation, type: rf, gsd: null, swath: 2000, for: 90, min_el: 10}
+
+- name: Spire LEMUR (AIS / ADS-B)
+  match: ['^LEMUR']
+  operator: Spire
+  country: USA
+  confidence: medium
+  sensors:
+    - {id: AIS / ADS-B receiver, type: rf, gsd: null, swath: 5000, for: 90, min_el: 0}
+
+- name: AIS receivers
+  match: ['^NORSAT', '^SITRO-AIS', '^AAC-AIS']
+  operator: various
+  country: various
+  confidence: medium
+  sensors:
+    - {id: AIS receiver, type: rf, gsd: null, swath: 5000, for: 90, min_el: 0}

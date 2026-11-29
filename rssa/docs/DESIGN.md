@@ -1,0 +1,117 @@
+# RSSA — Reverse Space Situational Awareness
+
+## Intent
+
+Classic SSA answers "where is that satellite?". RSSA answers the reverse question,
+from the ground: **"which satellites could have captured — or could capture — this
+place, when, and how well?"**
+
+You mark an area of interest (polygon, rectangle, or a dropped pin with a radius).
+The app lists every satellite whose sensor could image (or otherwise collect over)
+that area inside a time range, with the full geometry of each opportunity. It also
+shows, for the whole map, how *fresh* the coverage is: how long ago something could
+last have looked at each place, or how long until something next can.
+
+## Goals
+
+- Pull open orbit data (CelesTrak GP/OMM + SATCAT) and keep a local history of it.
+- Answer "could capture" per satellite using its real sensor geometry where it is
+  publicly known, and an explicit, labelled estimate where it is not.
+- Show 2D flat, 3D tilted, and 3D globe maps (MapLibre + deck.gl).
+- A bottom timeline whose visible window is the default search range; wheel /
+  pinch zooms it, drag pans it, a playhead sets "as of" time.
+- An explicit From/To date range that overrides the timeline window when set.
+- Results fully filterable and sortable, grouped by satellite and by pass.
+- Area freshness map driven by the playhead, plus coverage and freshness for just
+  the selected satellites.
+
+## Non-goals
+
+- Not a conjunction / collision tool, not catalogue maintenance.
+- Not a tasking system: "could capture" means the geometry and illumination allow
+  it, not that the operator actually took an image.
+- No classified or paid data sources.
+
+## Anti-goals
+
+- Presenting guessed sensor specs as fact. Every satellite carries a `spec_source`
+  of `catalog` (public spec) or `estimated` (default for its class), and the UI
+  shows it.
+- Flooding results with communications constellations that cannot image
+  (Starlink, OneWeb, Kuiper, …). They are classified and hidden by default.
+
+## Decisions made on the user's behalf (marked so they can be changed)
+
+| Topic | Decision |
+|---|---|
+| Stack | Python 3 + FastAPI backend, DuckDB store, `sgp4` (C++) for propagation, `numba` for geometry kernels. React + TypeScript + Vite frontend, MapLibre GL v5 + deck.gl 9 (interleaved overlay). |
+| Orbit data | CelesTrak `GROUP=active` in OMM CSV form (5-digit-catalog-safe), SATCAT CSV. Refreshed at most every 2 h (CelesTrak's request), default every 4 h. Every download is kept, so history accumulates. |
+| Past searches | For any instant the app propagates from the stored element set whose epoch is nearest. Optional Space-Track login (`SPACETRACK_USER`/`SPACETRACK_PASS`) backfills `gp_history` for dates older than the local history. Without it, results far from an element set epoch carry an age warning (TLE age column). |
+| "Could capture" | Satellite has the area inside its field of regard: off-nadir ≤ max off-nadir (agile optical), inside the fixed swath (non-agile), or inside the incidence-angle band on its look side (SAR). Optical needs the sun above a threshold at the target (default 10°, editable). |
+| Unknown payloads | Default field of regard 30° off-nadir (LEO), 15° MEO, 10° HEO, full disk GEO, no illumination constraint, flagged `estimated`, off by default. Unattributed military payloads (type `recon`) are also off by default. |
+| Several sensors per satellite | Each sensor is an "asset" with its own geometry (Landsat OLI + TIRS, Terra MODIS + ASTER + MISR …). Passes are per asset; the satellite table aggregates. |
+| SAR geometry | Incidence band on the look side and within ±10° of broadside (zero-Doppler), not the whole incidence ring. |
+| Pass edges | Searched with a 30 min margin so a pass that straddles the window edge keeps its true closest approach; such passes are marked ◂/▸. |
+| Freshness | H3 hexagons, resolution 2 → 6 as you zoom (viewport-limited from r4). Six buckets, green → yellow → orange → red → maroon with decreasing lightness, then grey for older / none. Scale **auto** (minutes 10m–6h if the median age is under 30 min, else hours 1h–3d), or fixed minutes / hours / custom. Mode "last capture" or "next capture". Counts only satellites that pass the current filters, or only the selected satellites when any are selected; geometric pass filters (max off-nadir, min elevation, daylight, sun elevation) also apply. |
+| Freshness compute | Server computes per UTC day a per-cell bitset of 10-minute bins (18 bytes/cell/day) in which any filtered asset could capture the cell, caches it per (filter set, resolution, area, day), and returns the days covering `[timeline start − 72 h, timeline end + 72 h]`. The client derives last/next for any playhead from the bitsets, so scrubbing is instant. Clicking a cell asks the server for the exact opportunities. The ground track is processed in 60 s segments tested as capsules (cone sensors) or broadside strips (SAR) against cells in 8° buckets. |
+
+## Architecture
+
+```
+CelesTrak / Space-Track ──► ingest ──► DuckDB (gp history, satcat, sensors)
+                                         │
+                                 ephemeris cache (day chunks, ECEF @60 s, float32)
+                                         │
+                ┌────────────────────────┼────────────────────────┐
+         AOI pass kernel          freshness kernel           tracks/swaths
+          (numba)                    (numba, H3)               positions
+                └────────────── FastAPI JSON / binary ────────────┘
+                                         │
+              React app: MapLibre (mercator/globe) + deck.gl layers,
+              timeline, filters, results tables, detail drawer
+```
+
+### Geometry
+
+- SGP4 gives TEME; rotate by GMST (IAU-82) to Earth-fixed. Polar motion ignored
+  (tens of metres).
+- Off-nadir η: angle at the satellite between geocentric nadir and the target.
+- Elevation / azimuth: in the target's local ENU frame on the WGS-84 ellipsoid.
+- Incidence θ = 90° − elevation (spherical-Earth local vertical at the target).
+- Earth central angle reachable for off-nadir η at radius r:
+  λ = asin((r / Rₑ) sin η) − η.
+- Look side: sign of (target − sat) · (v̂ × r̂); positive = right of track.
+- Effective GSD for optical at a slant: GSD₀ · (R / h) / √cos θ (matches published
+  WorldView-3 figures: 0.31 m nadir → 0.34 m at 20° off-nadir).
+- Nadir swath half-angle from swath width and current altitude.
+
+### Pass = contiguous access window over the AOI
+
+The AOI is sampled (centroid, vertices, interior grid). A pass is a maximal interval
+during which any sample is accessible. Reported per pass: start / end / TCA
+(minimum off-nadir to the AOI), duration, min off-nadir, max elevation, azimuth and
+elevation at start / TCA / end, slant range, altitude, incidence, look side,
+ascending / descending, ground-track heading, sun elevation and azimuth at the
+target, local solar time, effective GSD, % of AOI inside the field of regard,
+% of AOI inside the fixed (nadir) swath, element-set age.
+
+### Freshness
+
+For every filtered satellite and time step, the H3 cells whose footprint touches
+the reachable region (cap or SAR annulus, plus cell radius) get the bit for that time
+bin set. Optical satellites only set bits for cells in daylight.
+
+## Performance (4-core container, 1,134 imaging satellites)
+
+| Operation | Time |
+|---|---|
+| Ephemeris for one day (60 s, cached) | ~1.2 s, pre-warmed ±3 days at start-up |
+| Passes over a 160-point polygon, 1 day | ~0.6 s |
+| Passes, 4.5 days | ~3 s |
+| Freshness, global H3 r3, one day | ~0.8 s (then cached) |
+| Freshness, regional r5 | < 0.1 s per day |
+
+## Left to the builder
+
+- Exact sensor values in the catalogue (public sources, marked approximate).
+- UI layout details, colours, and panel arrangement.

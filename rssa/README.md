@@ -1,0 +1,111 @@
+# RSSA: reverse space situational awareness
+
+Pick a place on Earth and RSSA lists **every satellite that could capture it**: when,
+from where in the sky and at what resolution. It also maps, for the whole globe,
+**how fresh coverage is**: how long since something could last have looked at each
+place, or how long until something next can.
+
+| Freshness (VHR optical, last capture) | Pass detail with sky plot | Selected satellite on the globe |
+|---|---|---|
+| ![](docs/freshness-vhr.png) | ![](docs/pass-detail.png) | ![](docs/globe-selected.png) |
+
+## Quick start
+
+```bash
+cd rssa
+./run.sh            # needs Python ≥ 3.11 and Node ≥ 20
+# open http://127.0.0.1:8765
+```
+
+The first start downloads the CelesTrak active satellite catalogue and the SATCAT
+(about 10 MB) into `backend/data/`. After that the server refreshes them every 4 h
+(never more often than every 2 h, as CelesTrak requests) and keeps every download,
+so the local orbit history grows over time.
+
+### Development
+
+```bash
+# backend (API on :8765)
+cd backend && python -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m rssa serve
+
+# frontend with hot reload (proxies /api to :8765)
+cd frontend && npm ci && npm run dev       # http://127.0.0.1:5173
+
+# tests
+cd backend && .venv/bin/python -m pytest -q
+cd frontend && npm run typecheck
+```
+
+Other CLI commands: `python -m rssa refresh` (download now), `python -m rssa import
+--gp file.csv --satcat satcat.csv` (offline seeding), `python -m rssa status`.
+
+## Using it
+
+| Where | What |
+|---|---|
+| Top bar | **2D / 3D / Globe**; basemap (dark, light, streets, Sentinel-2 imagery); **Polygon**, **Box**, **Pin + radius** (0 km = single point); `lat, lon ↵` to jump and drop a pin; ⌖ zoom to area; freshness on/off and **Last / Next** mode; satellite dots; labels; altitude exaggeration in 3D. |
+| Bottom timeline | Its visible window is the default search range. **Scroll or pinch to zoom**, drag to pan, drag the cyan playhead, click a pass bar to inspect it, double-click to zoom in. Play at 1× to 4 h/s. Lanes show passes by sensor type; shading shows night at the area. **From / To** (UTC) override the window for searches, including the past. |
+| Left panel | Population (catalogued imagers, unidentified payloads, comms, nav, …), sensor types, best and effective GSD, swath, spec confidence, off-nadir, elevation, daylight & sun elevation, SAR incidence, pass direction, look side, AOI coverage, duration, local solar time, element-set age, orbit regime and altitude, country, operator, constellation, text search. Everything except the population applies instantly. |
+| Right panel | **Satellites** (one row each: next/last pass relative to the playhead, best off-nadir, best effective GSD, …) and **Passes** (one row per opportunity, 35 columns). Sort (shift-click for multi-sort), choose columns, export CSV/JSON. Click selects, double-click opens full details: every sensor, orbit elements, TLE, element history, a sky plot of the pass and all its metrics. |
+| Map | Freshness hexagons (H3, finer as you zoom). Hover for the age, click for the satellites that last / next could capture that cell ("Search here" turns it into the area). Selected satellites show ground tracks, orbit paths in 3D, the band they can reach by pointing, their fixed swath, SAR near/far strips, and the footprint at the playhead; freshness then counts only them. The clicked pass shows its track and a line of sight. |
+
+## What "could capture" means
+
+For each sensor on each satellite (one satellite can carry several; Landsat has OLI + TIRS):
+
+* **Optical / multispectral / hyperspectral / video / thermal:** the area is inside
+  the field of regard (maximum off-nadir angle the satellite can point to) or, for
+  non-agile sensors, inside the fixed swath. Passive reflective sensors also need the
+  sun at least 10° above the horizon at the area (adjustable; thermal works at night).
+* **SAR:** local incidence angle within the instrument's range, on its look side,
+  near broadside (±10° squint, zero-Doppler imaging). Day or night.
+* **RF / AIS / ELINT:** satellite above a minimum elevation (off by default).
+
+Sensor specifications come from `backend/rssa/data/sensors.yaml`: about 190 families
+(roughly 1,100 active satellites) compiled from operator data sheets, ESA eoPortal and
+WMO OSCAR, each with a confidence level. Satellites without an entry get a labelled
+estimate (30° field of regard in LEO). Comms constellations are classified and hidden
+by default.
+
+Per pass: start, end, closest approach, duration, off-nadir (at TCA and best over the
+area), maximum elevation, azimuth at rise / TCA / set, slant range, altitude, incidence,
+look side, ascending / descending, ground-track heading, sun elevation and azimuth,
+local solar time, effective GSD (GSD₀ · R/h / √cos θ), % of the area reachable, % in
+the nadir swath, sub-satellite point and element-set age.
+
+## Accuracy and limits
+
+* SGP4 with the element set nearest each day, rotated to Earth-fixed coordinates with
+  GMST. Checked against Skyfield (≤ 0.05° elevation) and an independent brute-force
+  evaluation (pass edges within 2 s); see `backend/tests`.
+* Element sets lose accuracy days to weeks from their epoch. The **Elem. age** column
+  shows this. For dates before the local history, set `SPACETRACK_USER` /
+  `SPACETRACK_PASS` (free account) and RSSA backfills `gp_history` from Space-Track
+  automatically; without it, older searches are extrapolated.
+* "Could capture" is geometry and lighting, not a record of acquisitions. Cloud cover,
+  tasking priority, duty cycle and downlink limits are not modelled.
+* Military and unattributed payloads (types *Recon (unattributed)* and *Unknown*) carry
+  open-source estimates and are off by default.
+* Freshness uses 10-minute bins. A cell counts as captured if any part of it is in reach.
+
+## Configuration (environment variables)
+
+| Variable | Default | |
+|---|---|---|
+| `RSSA_DATA_DIR` | `backend/data` | DuckDB file and raw downloads |
+| `RSSA_REFRESH_HOURS` | `4` | CelesTrak refresh interval (min 2) |
+| `RSSA_AUTO_REFRESH` | `1` | `0` disables background refresh |
+| `RSSA_EPHEM_CACHE_MB` | `1500` | in-memory ephemeris cache |
+| `RSSA_WORKERS` | CPU count | processes for propagation |
+| `SPACETRACK_USER`, `SPACETRACK_PASS` | — | enables historical backfill |
+| `HOST`, `PORT` | `127.0.0.1`, `8765` | for `run.sh` |
+
+## Data and attributions
+
+Orbital elements and SATCAT: [CelesTrak](https://celestrak.org) (and optionally
+[Space-Track](https://www.space-track.org)). Basemaps: © OpenStreetMap contributors,
+© CARTO, OpenFreeMap, and Sentinel-2 cloudless by EOX IT Services GmbH (contains
+modified Copernicus Sentinel data). Hexagons: Uber H3.
+
+See [docs/DESIGN.md](docs/DESIGN.md) for the design and the decisions behind it.
