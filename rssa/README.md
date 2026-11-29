@@ -22,6 +22,24 @@ The first start downloads the CelesTrak active satellite catalogue and the SATCA
 (never more often than every 2 h, as CelesTrak requests) and keeps every download,
 so the local orbit history grows over time.
 
+### Docker
+
+```bash
+cd rssa
+docker build -t rssa .
+docker run -p 8765:8765 rssa                     # http://localhost:8765
+# optional: historical backfill from Space-Track
+docker run -p 8765:8765 -e SPACETRACK_USER=... -e SPACETRACK_PASS=... rssa
+# optional: keep the database (element history) across restarts
+docker run -p 8765:8765 -v rssa-data:/tmp/rssa rssa
+```
+
+One image serves the API and the web app on `$PORT` (default 8765). The database is
+an embedded DuckDB file, so there is no separate database container. The build runs
+the test suite and bakes the compiled kernels into the image, so a fresh container is
+ready in a few seconds (plus about 10 s to download CelesTrak data when the data volume
+is empty). Use about 1 GB of RAM or more.
+
 ### Development
 
 ```bash
