@@ -248,6 +248,17 @@ table.mini td { border-bottom: 1px solid var(--line); padding: 4px; vertical-ali
   .panel.right { right: 0; }
   .hide-sm { display: none !important; }
   .tl-hint { display: none; }
+  /* one scrollable row each for the toolbar and the timeline controls */
+  .topbar { flex-wrap: nowrap; overflow-x: auto; padding: 5px 8px; gap: 6px; scrollbar-width: none; }
+  .topbar > * { flex: none; }
+  .brand span:nth-child(2) { font-size: 14px; }
+  .tl-controls { flex-wrap: nowrap; overflow-x: auto; gap: 10px; scrollbar-width: none; margin-bottom: 3px; }
+  .tl-group { flex-wrap: nowrap; flex: none; }
+  .tl-group input[type='datetime-local'] { width: 150px; font-size: 12px; }
+  .timeline { padding: 4px 6px 4px; }
+  .tl-canvas-wrap canvas { height: 64px !important; }
+  .panel-foot, .dt-tools .muted { display: none; }
+  .summary { padding: 4px 8px; }
   .legend { width: 190px; right: 8px; bottom: 8px; font-size: 11px; }
   .cell-pop { left: 8px !important; right: 8px; width: auto; }
   .cell-cols { grid-template-columns: 1fr; }
