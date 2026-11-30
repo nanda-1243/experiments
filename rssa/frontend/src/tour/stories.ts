@@ -79,7 +79,7 @@ const STORIES: Story[] = [
       {
         title: 'The rails',
         target: '.rail.left',
-        text: 'Tools live on two glass **rails**. Move the pointer near one and the icons grow like a dock; the name of each appears next to it.\n\n**Left**: search, draw an area, filters, guide and settings. **Right**: results, map layers, views and zoom. The **logo** shows every name at once.',
+        text: () => `Tools live on two glass **rails**. ${window.matchMedia('(hover: hover)').matches ? 'Move the pointer near one and the icons grow like a dock; the name of each appears next to it.' : 'Press and hold any icon to see every name.'}\n\n**Left**: search, draw an area, filters, guide and settings. **Right**: results, map layers, views and zoom. The **logo** shows every name at once.`,
         run: async (c) => {
           await c.point('[data-tour=search-btn]');
           await c.point('[data-tour=polygon]');

@@ -91,6 +91,7 @@ export function allStories(): Story[] {
 }
 
 class Aborted extends Error {}
+const HOVER = typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches;
 let token = 0;
 
 const sleepRaw = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
@@ -157,7 +158,8 @@ function makeCtx(my: number): Ctx {
         const nx = sx + (x - sx) * e - Math.sin(Math.PI * e) * bend * 0.4;
         const ny = sy + (y - sy) * e - Math.sin(Math.PI * e) * bend;
         useTour.setState({ cursor: { ...useTour.getState().cursor, x: nx, y: ny, show: true } });
-        dock.setVirtual({ x: nx, y: ny });
+        // like a real pointer, but only where there is one (touch screens have no hover)
+        if (HOVER) dock.setVirtual({ x: nx, y: ny });
         if (u < 1) requestAnimationFrame(step);
         else resolve();
       };
