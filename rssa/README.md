@@ -57,10 +57,10 @@ Things to know about running it as a scale-to-zero function:
 * Space-Track backfill runs in the background after the request that needs it;
   rerun the search a few seconds later.
 
-Redeploy from `rssa/` with the Vercel CLI (`vercel deploy --prod`), or install the
-[Vercel GitHub app](https://github.com/apps/vercel) on the repository and connect the
-project to it (Settings → Git, root directory `rssa`, production branch `rssa`) so
-every push deploys automatically.
+The project is connected to this GitHub repository (root directory `rssa`, production
+branch `rssa`): every push to `rssa` builds and deploys to production, and pushes to
+other branches get preview deployments. `vercel deploy --prod` from `rssa/` still
+works for one-off deploys.
 
 ### Login
 
