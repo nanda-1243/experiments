@@ -242,8 +242,9 @@ export const api = {
   tracks: (norads: number[], start: number, end: number, step: number, signal?: AbortSignal) =>
     fetch(`/api/tracks?norads=${norads.join(',')}&start=${start}&end=${end}&step=${step}`, { signal })
       .then((r) => json<{ step: number; tracks: Track[] }>(r)),
-  positions: async (start: number, end: number, step: number, classes: string[], signal?: AbortSignal): Promise<PositionsData> => {
-    const r = await fetch(`/api/positions?start=${start}&end=${end}&step=${step}&classes=${classes.join(',')}`, { signal });
+  positions: async (start: number, end: number, step: number, classes: string[], signal?: AbortSignal, norads?: number[]): Promise<PositionsData> => {
+    const ids = norads?.length ? `&norads=${norads.join(',')}` : '';
+    const r = await fetch(`/api/positions?start=${start}&end=${end}&step=${step}&classes=${classes.join(',')}${ids}`, { signal });
     if (!r.ok) await json(r);
     return decodePositions(await r.arrayBuffer());
   },

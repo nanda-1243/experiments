@@ -13,6 +13,7 @@ import { getFreshAges } from '../freshness';
 import { DETAIL_MAX_CELLS, DETAIL_PX, selectTiles } from '../lod';
 import { positionAt, usePositions } from '../hooks';
 import { effectiveThresholds, satPasses, sensorPasses, useStore, type Basemap } from '../store';
+import { categorize, snapAt, SPACE_COLOR, SPACE_LABEL, useSpaceSnapshot } from '../space';
 import { circlePolygon, FRESH_COLORS, FRESH_HORIZON_H, fmtDuration, fmtUtc, STALE_COLOR, TYPE_COLOR, TYPE_LABEL } from '../util';
 
 const STYLES: Record<Basemap, string | StyleSpecification> = {
@@ -93,6 +94,35 @@ function nightImage(t: number): HTMLCanvasElement {
   return cv;
 }
 
+const D2R = Math.PI / 180;
+/** Great-circle distance in km. */
+function gcKm(lon1: number, lat1: number, lon2: number, lat2: number): number {
+  const a = Math.sin(((lat2 - lat1) * D2R) / 2) ** 2 + Math.cos(lat1 * D2R) * Math.cos(lat2 * D2R) * Math.sin(((lon2 - lon1) * D2R) / 2) ** 2;
+  return 2 * 6371.0088 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+/** Point at fraction f along the great circle from (lon1, lat1) to (lon2, lat2). */
+function slerpLL(lon1: number, lat1: number, lon2: number, lat2: number, f: number): [number, number] {
+  if (f <= 0) return [lon1, lat1];
+  if (f >= 1) return [lon2, lat2];
+  const p1 = [Math.cos(lat1 * D2R) * Math.cos(lon1 * D2R), Math.cos(lat1 * D2R) * Math.sin(lon1 * D2R), Math.sin(lat1 * D2R)];
+  const p2 = [Math.cos(lat2 * D2R) * Math.cos(lon2 * D2R), Math.cos(lat2 * D2R) * Math.sin(lon2 * D2R), Math.sin(lat2 * D2R)];
+  const d = Math.acos(Math.max(-1, Math.min(1, p1[0] * p2[0] + p1[1] * p2[1] + p1[2] * p2[2])));
+  if (d < 1e-9) return [lon1, lat1];
+  const a = Math.sin((1 - f) * d) / Math.sin(d);
+  const b = Math.sin(f * d) / Math.sin(d);
+  const x = a * p1[0] + b * p2[0];
+  const y = a * p1[1] + b * p2[1];
+  const z = a * p1[2] + b * p2[2];
+  let lon = Math.atan2(y, x) / D2R;
+  // keep longitudes continuous with the first point (strips never cross ±180 within a run)
+  if (lon - lon1 > 180) lon -= 360;
+  if (lon - lon1 < -180) lon += 360;
+  return [lon, Math.atan2(z, Math.hypot(x, y)) / D2R];
+}
+
+const esc = (x: string | null | undefined) =>
+  String(x ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+
 // Time of the last map click consumed by a drawing tool (deck pick handlers ignore it).
 let lastDrawClick = 0;
 
@@ -131,6 +161,10 @@ export default function MapView() {
   const flyTo = useStore((s) => s.flyTo);
   const set = useStore((s) => s.set);
   const positions = usePositions();
+  const space = useStore((s) => s.space);
+  const zoomStep = useStore((s) => Math.round(s.mapZoom));
+  const snap = useSpaceSnapshot(space.enabled);
+  const cats = useMemo(() => categorize(satellites), [satellites]);
   const bump = () => setDraftVer((v) => v + 1);
 
   // ------------------------------------------------------------ map init
@@ -145,11 +179,13 @@ export default function MapView() {
       canvasContextAttributes: { antialias: true },
     });
     mapRef.current = map;
+    if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = map;
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
-    const overlay = new MapboxOverlay({ interleaved: true, layers: [] });
+    // MapLibre's globe leaves back-face culling on; deck geometry has mixed winding, so turn it off
+    const overlay = new MapboxOverlay({ interleaved: true, layers: [], pickingRadius: 6, parameters: { cullMode: 'none' } });
     overlayRef.current = overlay;
     map.addControl(overlay as unknown as maplibregl.IControl);
     const report = () => {
@@ -158,6 +194,19 @@ export default function MapView() {
     };
     map.on('moveend', report);
     map.on('load', report);
+    // the style applies its own projection right after 'style.load': re-apply ours a tick later,
+    // and make sure once the map has settled
+    const ensureProjection = () => {
+      const want = useStore.getState().view === 'globe' ? 'globe' : 'mercator';
+      if ((map.getProjection()?.type ?? 'mercator') !== want) {
+        try {
+          map.setProjection({ type: want });
+        } catch { /* style not ready */ }
+      }
+    };
+    map.on('style.load', () => window.setTimeout(() => applyView.current(), 0));
+    map.on('load', ensureProjection);
+    map.on('idle', ensureProjection);
 
     // ---- drawing handlers (read live state from the store)
     const ll = (e: maplibregl.MapMouseEvent): [number, number] => [e.lngLat.lng, e.lngLat.lat];
@@ -281,7 +330,9 @@ export default function MapView() {
     const v = useStore.getState().view;
     try {
       map.setProjection({ type: v === 'globe' ? 'globe' : 'mercator' });
-    } catch { /* style not ready */ }
+    } catch (e) {
+      if (import.meta.env.DEV) console.warn('setProjection failed', e);
+    }
     if (v === '2d') {
       map.setMaxPitch(0);
       map.dragRotate.disable();
@@ -292,14 +343,18 @@ export default function MapView() {
       map.dragRotate.enable();
       map.touchZoomRotate.enableRotation();
       if (v === '3d') map.easeTo({ pitch: 55, duration: 800 });
-      else map.easeTo({ pitch: 0, zoom: map.getZoom() < 4.5 ? 1.7 : map.getZoom(), duration: 800 });
+      else {
+        // frame the whole globe plus the compressed GEO ring: globe radius ≈ 128·2^zoom px
+        const c = map.getContainer();
+        const fit = Math.log2((0.3 * Math.min(c.clientWidth, c.clientHeight)) / 128);
+        map.easeTo({ pitch: 0, zoom: map.getZoom() < 4.5 ? Math.min(1.7, fit) : map.getZoom(), duration: 800 });
+      }
     }
   };
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     if (map.isStyleLoaded()) applyView.current();
-    else map.once('style.load', () => applyView.current());
   }, [view]);
   const firstStyle = useRef(true);
   useEffect(() => {
@@ -310,7 +365,6 @@ export default function MapView() {
       return;
     }
     map.setStyle(STYLES[basemap]);
-    map.once('style.load', () => applyView.current());
   }, [basemap]);
   // ---------------------------------------------- freshness level of detail
   const detail = useStore((s) => s.fresh.detail);
@@ -403,6 +457,38 @@ export default function MapView() {
     return out;
   }, [satellites, classes, filters]);
 
+  // ---- whole-catalogue cloud at the playhead (binary attributes for deck.gl)
+  const cloud = useMemo(() => {
+    if (!snap || !space.enabled || snap.a.length !== satellites.length * 3) return null;
+    const n = satellites.length;
+    const pos = new Float32Array(n * 3);
+    const col = new Uint8Array(n * 4);
+    const idx = new Int32Array(n);
+    const onServer = new Set<number>(positions ? Array.from(positions.norads) : []);
+    const q = [0, 0, 0];
+    const z = is3d ? 1000 * altScale : 0;
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const c = cats[i];
+      if (!space.cats[c]) continue;
+      const sat = satellites[i];
+      if (c === 'eo' && !visibleNorads.has(sat.norad)) continue;
+      if (onServer.has(sat.norad)) continue; // drawn with a reticle from server positions
+      if (!snapAt(snap, i, playhead, q)) continue;
+      pos[k * 3] = q[0];
+      pos[k * 3 + 1] = q[1];
+      pos[k * 3 + 2] = q[2] * z;
+      const rgb = SPACE_COLOR[c];
+      col[k * 4] = rgb[0];
+      col[k * 4 + 1] = rgb[1];
+      col[k * 4 + 2] = rgb[2];
+      col[k * 4 + 3] = 235;
+      idx[k] = i;
+      k++;
+    }
+    return { length: k, pos, col, idx, alt: (j: number) => (z ? pos[j * 3 + 2] / z : NaN) };
+  }, [snap, space.enabled, space.cats, satellites, cats, visibleNorads, positions, playhead, is3d, altScale]);
+
   const freshBin = fresh.data ? Math.floor((playhead - fresh.data.w0) / fresh.data.binSec) : 0;
   const thresholds = effectiveThresholds(fresh, playhead);
   const freshAges = useMemo(() => {
@@ -416,67 +502,12 @@ export default function MapView() {
   const nightBucket = Math.floor(playhead / 300);
   const nightCanvas = useMemo(() => (showNight ? nightImage(nightBucket * 300) : null), [nightBucket, showNight]);
 
-  const layers = useMemo(() => {
-    const L: Layer[] = [];
-    if (nightCanvas && view !== 'globe') {
-      L.push(new BitmapLayer({
-        id: 'night',
-        image: nightCanvas,
-        bounds: [-180, -90, 180, 90],
-        _imageCoordinateSystem: COORDINATE_SYSTEM.LNGLAT,
-        parameters: { depthWriteEnabled: false },
-        pickable: false,
-      }));
-    }
-    // ---- freshness (one layer per H3 resolution: level of detail mixes them)
-    if (fresh.enabled && fresh.data && freshAges) {
-      const d = fresh.data;
-      const bk = freshAges.buckets;
-      const nThr = thresholds.length;
-      const alpha = Math.round(fresh.opacity * 255);
-      const groups = new Map<number, number[]>();
-      for (let i = 0; i < d.ncells; i++) {
-        const r = d.cellRes ? d.cellRes[i] : d.res;
-        let g = groups.get(r);
-        if (!g) groups.set(r, (g = []));
-        g.push(i);
-      }
-      for (const [r, idx] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
-        L.push(new H3HexagonLayer<number>({
-          id: `freshness-r${r}`,
-          data: idx,
-          getHexagon: (i: number) => d.cells[i],
-          getFillColor: (i: number) => {
-            const b = bk[i];
-            if (b >= nThr) return [STALE_COLOR[0], STALE_COLOR[1], STALE_COLOR[2], Math.round(alpha * 0.35)];
-            const c = FRESH_COLORS[Math.min(b, FRESH_COLORS.length - 1)];
-            return [c[0], c[1], c[2], alpha];
-          },
-          filled: true,
-          stroked: false,
-          extruded: false,
-          // Instanced hexagons are only exact in Web Mercator.
-          highPrecision: view === 'globe' ? true : 'auto',
-          coverage: view === 'globe' ? 1 : 0.97,
-          pickable: true,
-          autoHighlight: true,
-          highlightColor: [255, 255, 255, 60],
-          updateTriggers: { getFillColor: [freshAges, fresh.opacity] },
-          // On the globe, flat hexagons dip below the curved surface and would fail the
-          // depth test; LOD never selects far-side tiles, so depth testing can be off.
-          parameters: view === 'globe' ? { depthWriteEnabled: false, depthCompare: 'always' } : { depthWriteEnabled: false },
-          onClick: (info: PickingInfo) => {
-            if (performance.now() - lastDrawClick < 400 || useStore.getState().drawMode) return;
-            const i = info.object as number | undefined;
-            if (i != null) set({ cellQuery: { h3: d.cells[i], x: info.x, y: info.y } });
-          },
-        }));
-      }
-    }
-
-    // ---- selected satellites: swath strips, tracks
+  // ---- selected satellites: swath strips and ground tracks (only when tracks or styling change,
+  // not on every playhead tick: on the globe the strips are densified and cost more to tessellate)
+  const trackGeom = useMemo(() => {
     const selColor = new Map<number, [number, number, number]>();
     selected.forEach((n, i) => selColor.set(n, SEL_COLORS[i % SEL_COLORS.length]));
+    const globe = view === 'globe';
     const stripPolys: { polygon: number[][]; color: [number, number, number, number] }[] = [];
     const trackPaths: { path: number[][]; color: [number, number, number, number]; width: number }[] = [];
     const st = useStore.getState().filters;
@@ -496,9 +527,43 @@ export default function MapView() {
           let run: number[] = [];
           const flush = () => {
             if (run.length >= 2) {
-              const left = run.map((i) => [A.lon[i], A.lat[i]]);
-              const right = run.map((i) => [B.lon[i], B.lat[i]]).reverse();
-              stripPolys.push({ polygon: [...left, ...right], color: [color[0], color[1], color[2], alpha] });
+              // On the globe, flat triangles a swath wide dip below the curved surface and get
+              // hidden by its depth buffer: split the strip into lanes ≤ ~150 km wide.
+              const c: [number, number, number, number] = [color[0], color[1], color[2], alpha];
+              if (!globe) {
+                const left = run.map((i) => [A.lon[i], A.lat[i]]);
+                const right = run.map((i) => [B.lon[i], B.lat[i]]).reverse();
+                stripPolys.push({ polygon: [...left, ...right], color: c });
+              } else {
+                // densify along track, then split across track: triangles ≤ ~150 km, lifted 1 km
+                const ea: [number, number][] = [];
+                const eb: [number, number][] = [];
+                let lanes = 1;
+                for (let r = 0; r < run.length; r++) {
+                  const i = run[r];
+                  lanes = Math.max(lanes, Math.ceil(gcKm(A.lon[i], A.lat[i], B.lon[i], B.lat[i]) / 150));
+                  if (r === 0) {
+                    ea.push([A.lon[i], A.lat[i]]);
+                    eb.push([B.lon[i], B.lat[i]]);
+                    continue;
+                  }
+                  const h = run[r - 1];
+                  const sub = Math.min(8, Math.max(1, Math.ceil(Math.max(gcKm(A.lon[h], A.lat[h], A.lon[i], A.lat[i]), gcKm(B.lon[h], B.lat[h], B.lon[i], B.lat[i])) / 150)));
+                  for (let q = 1; q <= sub; q++) {
+                    ea.push(slerpLL(A.lon[h], A.lat[h], A.lon[i], A.lat[i], q / sub));
+                    eb.push(slerpLL(B.lon[h], B.lat[h], B.lon[i], B.lat[i], q / sub));
+                  }
+                }
+                lanes = Math.min(lanes, 24);
+                // lift above the globe mesh by ~2.5 px: depth precision scales with the view
+                const liftM = Math.min(30000, Math.max(300, (2.5 * 78271.5) / 2 ** zoomStep));
+                const lift = (p: [number, number]) => [p[0], p[1], liftM];
+                for (let k = 0; k < lanes; k++) {
+                  const left = ea.map((a, j) => lift(slerpLL(a[0], a[1], eb[j][0], eb[j][1], k / lanes)));
+                  const right = ea.map((a, j) => lift(slerpLL(a[0], a[1], eb[j][0], eb[j][1], (k + 1) / lanes))).reverse();
+                  stripPolys.push({ polygon: [...left, ...right], color: c });
+                }
+              }
             }
             run = [];
           };
@@ -551,13 +616,75 @@ export default function MapView() {
       }
       for (const p of parts) if (p.length > 1) trackPaths.push({ path: p, color: [255, 255, 255, 255], width: 3 });
     }
+    return { selColor, stripPolys, trackPaths };
+  }, [selected, tracks, activeTrack, satMap, filters, view, is3d, altScale, zoomStep]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const layers = useMemo(() => {
+    const L: Layer[] = [];
+    if (nightCanvas && view !== 'globe') {
+      L.push(new BitmapLayer({
+        id: 'night',
+        image: nightCanvas,
+        bounds: [-180, -90, 180, 90],
+        _imageCoordinateSystem: COORDINATE_SYSTEM.LNGLAT,
+        parameters: { cullMode: 'none', depthWriteEnabled: false },
+        pickable: false,
+      }));
+    }
+    // ---- freshness (one layer per H3 resolution: level of detail mixes them)
+    if (fresh.enabled && fresh.data && freshAges) {
+      const d = fresh.data;
+      const bk = freshAges.buckets;
+      const nThr = thresholds.length;
+      const alpha = Math.round(fresh.opacity * 255);
+      const groups = new Map<number, number[]>();
+      for (let i = 0; i < d.ncells; i++) {
+        const r = d.cellRes ? d.cellRes[i] : d.res;
+        let g = groups.get(r);
+        if (!g) groups.set(r, (g = []));
+        g.push(i);
+      }
+      for (const [r, idx] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
+        L.push(new H3HexagonLayer<number>({
+          id: `freshness-r${r}`,
+          data: idx,
+          getHexagon: (i: number) => d.cells[i],
+          getFillColor: (i: number) => {
+            const b = bk[i];
+            if (b >= nThr) return [STALE_COLOR[0], STALE_COLOR[1], STALE_COLOR[2], Math.round(alpha * 0.35)];
+            const c = FRESH_COLORS[Math.min(b, FRESH_COLORS.length - 1)];
+            return [c[0], c[1], c[2], alpha];
+          },
+          filled: true,
+          stroked: false,
+          extruded: false,
+          // Instanced hexagons are only exact in Web Mercator.
+          highPrecision: view === 'globe' ? true : 'auto',
+          coverage: view === 'globe' ? 1 : 0.97,
+          pickable: true,
+          autoHighlight: true,
+          highlightColor: [255, 255, 255, 60],
+          updateTriggers: { getFillColor: [freshAges, fresh.opacity] },
+          // On the globe, flat hexagons dip below the curved surface and would fail the
+          // depth test; LOD never selects far-side tiles, so depth testing can be off.
+          parameters: view === 'globe' ? { cullMode: 'none', depthWriteEnabled: false, depthCompare: 'always' } : { cullMode: 'none', depthWriteEnabled: false },
+          onClick: (info: PickingInfo) => {
+            if (performance.now() - lastDrawClick < 400 || useStore.getState().drawMode) return;
+            const i = info.object as number | undefined;
+            if (i != null) set({ cellQuery: { h3: d.cells[i], x: info.x, y: info.y } });
+          },
+        }));
+      }
+    }
+
+    const { selColor, stripPolys, trackPaths } = trackGeom;
     if (stripPolys.length) {
       L.push(new SolidPolygonLayer({
         id: 'strips',
         data: stripPolys,
         getPolygon: (d: { polygon: number[][] }) => d.polygon as Pos[],
         getFillColor: (d: { color: [number, number, number, number] }) => d.color,
-        parameters: { depthWriteEnabled: false },
+        parameters: { cullMode: 'none', depthWriteEnabled: false },
         pickable: false,
       }));
     }
@@ -590,7 +717,7 @@ export default function MapView() {
         lineWidthUnits: 'pixels',
         stroked: true,
         filled: true,
-        parameters: { depthWriteEnabled: false },
+        parameters: { cullMode: 'none', depthWriteEnabled: false },
       }));
       if (aoi.type === 'circle') {
         L.push(new ScatterplotLayer({
@@ -667,7 +794,39 @@ export default function MapView() {
       }));
     }
 
-    // ---- satellite positions at the playhead
+    // ---- whole catalogue (OSIRIS-style neon dots, camera-facing)
+    if (cloud && cloud.length) {
+      const data = {
+        length: cloud.length,
+        attributes: {
+          getPosition: { value: cloud.pos, size: 3 },
+          getFillColor: { value: cloud.col, size: 4 },
+        },
+      };
+      L.push(new ScatterplotLayer({
+        id: 'space',
+        data,
+        radiusUnits: 'pixels',
+        getRadius: 1.25,
+        billboard: true,
+        stroked: false,
+        antialiasing: true,
+        pickable: true,
+        autoHighlight: true,
+        highlightColor: [255, 255, 255, 255],
+        parameters: { cullMode: 'none', depthWriteEnabled: false },
+        onClick: (info: PickingInfo, ev: { srcEvent?: Event }) => {
+          if (performance.now() - lastDrawClick < 400 || useStore.getState().drawMode) return;
+          if (info.index < 0) return;
+          const sat = satellites[cloud.idx[info.index]];
+          const se = ev?.srcEvent as MouseEvent | undefined;
+          const multi = !!(se?.shiftKey || se?.metaKey || se?.ctrlKey);
+          if (sat) useStore.getState().toggleSelected(sat.norad, !multi);
+        },
+      }));
+    }
+
+    // ---- selected satellites (server positions) with a target reticle
     if (positions) {
       const pts: { norad: number; p: number[]; color: [number, number, number]; sel: boolean; name: string; type: string; alt: number }[] = [];
       for (let i = 0; i < positions.ns; i++) {
@@ -702,27 +861,59 @@ export default function MapView() {
         L.push(new PolygonLayer({
           id: 'footprints',
           data: foot,
+          // a filled disc this size dips under the globe surface: outline only there
+          filled: view !== 'globe',
           getPolygon: (x: { polygon: number[][] }) => x.polygon as Pos[],
           getFillColor: (x: { color: [number, number, number] }) => [x.color[0], x.color[1], x.color[2], 35],
           getLineColor: (x: { color: [number, number, number] }) => [x.color[0], x.color[1], x.color[2], 230],
           getLineWidth: 1.5,
           lineWidthUnits: 'pixels',
-          parameters: { depthWriteEnabled: false },
+          parameters: { cullMode: 'none', depthWriteEnabled: false },
         }));
       }
+      // soft glow + target reticle (ring) + bright core, OSIRIS style
+      const tint = (c: [number, number, number], w: number): [number, number, number, number] =>
+        [c[0] + (255 - c[0]) * w, c[1] + (255 - c[1]) * w, c[2] + (255 - c[2]) * w, 255];
       L.push(new ScatterplotLayer({
-        id: 'sats',
+        id: 'sel-glow',
+        billboard: true,
         data: pts,
         getPosition: (x: { p: number[] }) => x.p as Pos,
-        getRadius: (x: { sel: boolean }) => (x.sel ? 6 : 2.6),
+        getRadius: 11,
         radiusUnits: 'pixels',
-        getFillColor: (x: { color: [number, number, number]; sel: boolean }) => [x.color[0], x.color[1], x.color[2], x.sel ? 255 : 220],
-        getLineColor: (x: { sel: boolean }) => (x.sel ? [255, 255, 255, 255] : [10, 14, 24, 200]),
-        lineWidthMinPixels: 1,
+        getFillColor: (x: { color: [number, number, number] }) => [x.color[0], x.color[1], x.color[2], 60],
+        stroked: false,
+        parameters: { cullMode: 'none', depthWriteEnabled: false, depthCompare: 'always' },
+        updateTriggers: { getPosition: [playhead, altScale, is3d] },
+      }));
+      L.push(new ScatterplotLayer({
+        id: 'sel-ring',
+        billboard: true,
+        data: pts,
+        getPosition: (x: { p: number[] }) => x.p as Pos,
+        getRadius: 8.5,
+        radiusUnits: 'pixels',
+        filled: false,
         stroked: true,
+        getLineColor: (x: { color: [number, number, number] }) => [x.color[0], x.color[1], x.color[2], 255],
+        getLineWidth: 2,
+        lineWidthUnits: 'pixels',
+        parameters: { cullMode: 'none', depthWriteEnabled: false, depthCompare: 'always' },
+        updateTriggers: { getPosition: [playhead, altScale, is3d] },
+      }));
+      L.push(new ScatterplotLayer({
+        id: 'sats',
+        billboard: true,
+        data: pts,
+        getPosition: (x: { p: number[] }) => x.p as Pos,
+        getRadius: 3.2,
+        radiusUnits: 'pixels',
+        getFillColor: (x: { color: [number, number, number] }) => tint(x.color, 0.55),
+        stroked: false,
         pickable: true,
         autoHighlight: true,
-        highlightColor: [255, 255, 255, 200],
+        highlightColor: [255, 255, 255, 255],
+        parameters: { cullMode: 'none', depthWriteEnabled: false, depthCompare: 'always' },
         updateTriggers: { getPosition: [playhead, altScale, is3d] },
         onClick: (info: PickingInfo, ev: { srcEvent?: Event }) => {
           if (performance.now() - lastDrawClick < 400 || useStore.getState().drawMode) return;
@@ -742,7 +933,7 @@ export default function MapView() {
             getText: (x: { name: string }) => x.name,
             getSize: 12,
             getColor: [235, 240, 250, 255],
-            getPixelOffset: [10, -10],
+            getPixelOffset: [13, -12],
             getTextAnchor: 'start',
             fontFamily: 'Inter, system-ui, sans-serif',
             fontWeight: 600,
@@ -750,12 +941,15 @@ export default function MapView() {
             outlineColor: [6, 10, 20, 230],
             fontSettings: { sdf: true },
             characterSet: 'auto',
+            // MapLibre's globe leaves face culling on, which drops text quads; also draw over the
+            // globe's depth buffer (the reticle itself stays depth-tested)
+            parameters: { cullMode: 'none', depthCompare: 'always', depthWriteEnabled: false },
           }));
         }
       }
     }
     return L;
-  }, [fresh, freshAges, selected, tracks, activeTrack, satMap, aoi, drawMode, draftVer, pass, positions, playhead, visibleNorads, filters, altScale, is3d, showLabels, nightCanvas, view, set]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fresh, freshAges, selected, tracks, activeTrack, satMap, aoi, drawMode, draftVer, pass, positions, playhead, visibleNorads, filters, altScale, is3d, showLabels, nightCanvas, view, set, cloud, satellites, trackGeom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     overlayRef.current?.setProps({
@@ -771,6 +965,19 @@ export default function MapView() {
             : `No opportunity within ${FRESH_HORIZON_H} h`;
           return { html: `<div class="tt"><b>${txt}</b><div class="muted">${st.fresh.data?.cells[ci]} · H3 r${st.fresh.data?.cellRes?.[ci] ?? st.fresh.data?.res} · click for satellites</div></div>`, style: { background: 'none', padding: '0' } };
         }
+        if (info.layer?.id === 'space' && info.index >= 0 && cloud) {
+          const i = cloud.idx[info.index];
+          const sat = satellites[i];
+          if (!sat) return null;
+          const alt = cloud.alt(info.index);
+          const cat = cats[i];
+          const c = SPACE_COLOR[cat];
+          const who = [sat.operator ?? sat.owner_name ?? sat.owner, sat.country].filter(Boolean).join(' · ');
+          return {
+            html: `<div class="tt"><b><i class="tt-dot" style="background:rgb(${c[0]},${c[1]},${c[2]})"></i>${esc(sat.name)}</b><div class="muted">NORAD ${sat.norad} · ${SPACE_LABEL[cat]}${Number.isFinite(alt) ? ` · ${alt.toFixed(0)} km` : ''} · ${esc(sat.regime)}</div>${who ? `<div class="muted">${esc(who)}</div>` : ''}<div class="muted">click to select · shift-click to add</div></div>`,
+            style: { background: 'none', padding: '0' },
+          };
+        }
         if (info.layer?.id === 'sats' && info.object) {
           const o = info.object as { name: string; norad: number; type: string; alt: number };
           return { html: `<div class="tt"><b>${o.name}</b><div class="muted">NORAD ${o.norad} · ${TYPE_LABEL[o.type] ?? o.type} · ${o.alt.toFixed(0)} km</div><div class="muted">${fmtUtc(useStore.getState().playhead)} UTC · click to select</div></div>`, style: { background: 'none', padding: '0' } };
@@ -778,7 +985,7 @@ export default function MapView() {
         return null;
       },
     });
-  }, [layers, freshAges]);
+  }, [layers, freshAges, cloud, satellites, cats]);
 
   return (
     <div className="map-wrap">

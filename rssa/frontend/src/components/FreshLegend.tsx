@@ -28,7 +28,10 @@ export function FreshLegend() {
     <div className={`legend ${open ? '' : 'closed'}`}>
       <div className="legend-h" onClick={() => setOpen(!open)} role="button" title={open ? 'Collapse' : 'Expand'}>
         <b>{fresh.mode === 'last' ? 'Time since last capture' : 'Time until next capture'}</b>
-        {fresh.loading ? <span className="spinner small" title="computing" /> : <span className="muted">{open ? '▾' : '▸'}</span>}
+        <span className="legend-tools">
+          {fresh.loading ? <span className="spinner small" title="computing" /> : <span className="muted">{open ? '▾' : '▸'}</span>}
+          <button className="panel-x" onClick={(e) => { e.stopPropagation(); setFresh({ enabled: false }); }} title="Turn the freshness layer off" aria-label="Close freshness">✕</button>
+        </span>
       </div>
       {!open && (
         <div className="legend-strip">

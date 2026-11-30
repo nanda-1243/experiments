@@ -129,6 +129,33 @@ The client decides which H3 cells to show from the camera, like a terrain/tile L
    or cached finer children, so zooming never blanks the layer. Each resolution
    is drawn by its own instanced `H3HexagonLayer` (exact polygons on the globe).
 
+### Space tracking layer
+
+The whole catalogue is drawn as category-coloured dots (the look of map dashboards
+such as OSIRIS): small camera-facing points, a ring-and-core reticle for selected
+satellites.
+
+* **Positions.** The client already holds the latest mean elements of every
+  satellite (`/api/satellites`). A Web Worker builds SGP4 records with satellite.js
+  and propagates all ≈17k objects at t and t + 60 s (≈45 ms each on a desktop); the
+  main thread interpolates to the playhead and asks for a new pair when the playhead
+  leaves the window. Streaming server positions for the full catalogue would be ≈6 MB
+  per hour of timeline and take seconds to compute, so it is not done.
+* **Selected satellites** keep using `/api/positions` (server ephemeris with the
+  element set nearest in time), so their markers sit on their tracks and swaths for
+  past dates too; they are left out of the worker cloud.
+* **Categories** are derived on the client: navigation class → navigation; military
+  name series (USA, NROL, Yaogan, Kosmos, WGS, AEHF, …), military operators or
+  reconnaissance payloads → military / intel; then imaging → Earth observation,
+  communications, stations + science, and the rest → unidentified. Earth-observation
+  dots follow the search filters; the other categories only have on/off switches.
+* **Globe rendering.** MapLibre leaves back-face culling on and resets the style's
+  projection right after `style.load`, so the overlay disables culling for deck
+  layers and the view is re-applied a tick later. Swath strips are split into lanes
+  ≤ 150 km and densified along track, then lifted ~2.5 px so the globe's depth buffer
+  does not hide them; footprints are outlines only on the globe. Altitudes are scaled
+  by Alt× (default 0.1, so the GEO belt sits at ≈1.56 Earth radii).
+
 ## Performance (4-core container, 1,134 imaging satellites)
 
 | Operation | Time |

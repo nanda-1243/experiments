@@ -3,6 +3,7 @@ import type { FreshnessData, Pass, PassesResponse, Satellite, Sensor, SensorType
 import { DAY, DEFAULT_THRESHOLDS, HOUR, SENSOR_TYPES, THRESHOLD_PRESETS } from './util';
 import { autoThresholds } from './freshness';
 import type { TileReq } from './lod';
+import type { SpaceCat } from './space';
 
 export type ViewMode = '2d' | '3d' | 'globe';
 export type DrawMode = null | 'polygon' | 'rectangle' | 'pin';
@@ -86,6 +87,14 @@ export interface FreshState {
   error: string | null;
 }
 
+export interface SpaceState {
+  /** whole-catalogue layer on/off */
+  enabled: boolean;
+  cats: Record<SpaceCat, boolean>;
+  /** category panel open */
+  panel: boolean;
+}
+
 interface State {
   /** null until /api/auth/me has answered */
   auth: { enabled: boolean; user: string | null } | null;
@@ -97,7 +106,7 @@ interface State {
   view: ViewMode;
   basemap: Basemap;
   altScale: number;
-  showPositions: boolean;
+  space: SpaceState;
   showLabels: boolean;
   mapZoom: number;
   mapBounds: [number, number, number, number] | null;
@@ -142,6 +151,7 @@ interface State {
   set: (p: Partial<State>) => void;
   setFilters: (p: Partial<Filters>) => void;
   setFresh: (p: Partial<FreshState>) => void;
+  setSpace: (p: Partial<SpaceState>) => void;
   toggleSelected: (norad: number, only?: boolean) => void;
   setTimeWindow: (start: number, end: number) => void;
 }
@@ -156,10 +166,10 @@ export const useStore = create<State>((set) => ({
   satMap: new Map(),
   loadError: null,
 
-  view: '2d',
+  view: 'globe',
   basemap: 'dark',
-  altScale: 1,
-  showPositions: true,
+  altScale: 0.1,
+  space: { enabled: true, panel: false, cats: { eo: true, military: true, comms: true, nav: true, station: true, other: true } },
   showLabels: true,
   mapZoom: 1.6,
   mapBounds: null,
@@ -192,7 +202,7 @@ export const useStore = create<State>((set) => ({
   activePass: null,
   tracks: [],
 
-  fresh: { enabled: true, mode: 'last', scale: 'auto', detail: 'normal', thresholds: DEFAULT_THRESHOLDS, opacity: 0.55, data: null, loading: false, error: null },
+  fresh: { enabled: false, mode: 'last', scale: 'auto', detail: 'normal', thresholds: DEFAULT_THRESHOLDS, opacity: 0.55, data: null, loading: false, error: null },
   freshTiles: [],
   cellQuery: null,
 
@@ -203,6 +213,7 @@ export const useStore = create<State>((set) => ({
   set: (p) => set(p),
   setFilters: (p) => set((s) => ({ filters: { ...s.filters, ...p } })),
   setFresh: (p) => set((s) => ({ fresh: { ...s.fresh, ...p } })),
+  setSpace: (p) => set((s) => ({ space: { ...s.space, ...p } })),
   toggleSelected: (norad, only) =>
     set((s) => {
       if (only) return { selected: s.selected.length === 1 && s.selected[0] === norad ? [] : [norad] };

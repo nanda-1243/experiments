@@ -17,7 +17,8 @@ export default function TopBar() {
   const aoi = useStore((s) => s.aoi);
   const pinRadiusKm = useStore((s) => s.pinRadiusKm);
   const fresh = useStore((s) => s.fresh);
-  const showPositions = useStore((s) => s.showPositions);
+  const space = useStore((s) => s.space);
+  const setSpace = useStore((s) => s.setSpace);
   const showLabels = useStore((s) => s.showLabels);
   const altScale = useStore((s) => s.altScale);
   const status = useStore((s) => s.status);
@@ -85,9 +86,10 @@ export default function TopBar() {
         <button className={`btn small ${fresh.mode === 'last' ? 'on' : ''}`} onClick={() => setFresh({ mode: 'last' })} title="Time since the last capture opportunity">Last</button>
         <button className={`btn small ${fresh.mode === 'next' ? 'on' : ''}`} onClick={() => setFresh({ mode: 'next' })} title="Time until the next capture opportunity">Next</button>
       </div>
-      <label className="toggle hide-sm" title="Show satellite positions at the playhead">
-        <input type="checkbox" checked={showPositions} onChange={(e) => set({ showPositions: e.target.checked })} /> Sats
-      </label>
+      <button className={`btn small sats-btn ${space.enabled ? 'on' : ''} ${space.panel ? 'open' : ''}`} title="Space tracking: every catalogued satellite at the playhead, by category" onClick={() => setSpace({ panel: !space.panel })}>
+        <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M9.6 3.2 13 6.6l-2 2-3.4-3.4zm7.2 7.2 3.4 3.4-2 2-3.4-3.4zM11.6 8.4l4 4-2.4 2.4-4-4zM5 17a5 5 0 0 0 2 2l-1.4 1.4A7 7 0 0 1 3.6 18.4zm-3.5 1.4.9-.9A9 9 0 0 0 6.5 21.6l-.9.9A10 10 0 0 1 1.5 18.4z" /></svg>
+        Sats
+      </button>
       <label className="toggle hide-md" title="Labels for selected satellites">
         <input type="checkbox" checked={showLabels} onChange={(e) => set({ showLabels: e.target.checked })} /> Labels
       </label>
@@ -95,7 +97,7 @@ export default function TopBar() {
         <label className="toggle hide-sm" title="Altitude exaggeration in 3D views (1 = true scale)">
           Alt×
           <select value={altScale} onChange={(e) => set({ altScale: Number(e.target.value) })}>
-            {[1, 0.5, 0.25, 0.1, 0.05].map((v) => <option key={v} value={v}>{v}</option>)}
+            {[1, 0.5, 0.25, 0.1, 0.05, 0.02].map((v) => <option key={v} value={v}>{v}</option>)}
           </select>
         </label>
       )}

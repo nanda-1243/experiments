@@ -9,6 +9,8 @@ export default defineConfig({
     port: 5173,
     proxy: { '/api': { target: API, changeOrigin: true } },
   },
+  // the SGP4 worker (satellite.js) needs ES-module output
+  worker: { format: 'es' },
   build: {
     chunkSizeWarningLimit: 4000,
     sourcemap: false,

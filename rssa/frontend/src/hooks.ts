@@ -364,33 +364,38 @@ export function useTracks() {
 }
 
 /** Satellite positions around the playhead (refetched as the playhead moves). */
+/**
+ * Server-side positions of the selected satellites around the playhead (same
+ * ephemeris and historical element sets as the pass search, so markers sit
+ * exactly on their tracks). The rest of the catalogue comes from the
+ * client-side SGP4 worker (space.ts).
+ */
 export function usePositions(): PositionsData | null {
   const playhead = useStore((s) => s.playhead);
-  const classes = useStore((s) => s.classes);
-  const show = useStore((s) => s.showPositions);
-  const [data, setData] = useState<{ d: PositionsData; cls: string } | null>(null);
+  const selected = useStore((s) => s.selected);
+  const [data, setData] = useState<{ d: PositionsData; key: string } | null>(null);
   const pending = useRef<string | null>(null);
-  const clsKey = classes.join(',');
+  const selKey = [...selected].sort((a, b) => a - b).join(',');
   useEffect(() => {
-    if (!show) return;
-    if (data && data.cls === clsKey) {
+    if (!selKey) return;
+    if (data && data.key === selKey) {
       const d = data.d;
       if (d.t0 <= playhead - 120 && d.t0 + (d.nt - 1) * d.step >= playhead + 120) return;
     }
     const a = Math.floor((playhead - 30 * 60) / 60) * 60;
     const b = a + 90 * 60;
-    const k = `${a}|${clsKey}`;
+    const k = `${a}|${selKey}`;
     if (pending.current === k) return;
     pending.current = k;
     api
-      .positions(a, b, 60, classes)
-      .then((d) => setData({ d, cls: clsKey }))
+      .positions(a, b, 30, [], undefined, selKey.split(',').map(Number))
+      .then((d) => setData({ d, key: selKey }))
       .catch(() => { /* ignore */ })
       .finally(() => {
         if (pending.current === k) pending.current = null;
       });
-  }, [playhead, clsKey, show]); // eslint-disable-line react-hooks/exhaustive-deps
-  return show && data ? data.d : null;
+  }, [playhead, selKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  return selKey && data && data.key === selKey ? data.d : null;
 }
 
 /** Interpolated position of satellite i at time t: [lon, lat, altKm] or null. */

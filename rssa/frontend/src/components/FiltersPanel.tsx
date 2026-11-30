@@ -99,6 +99,7 @@ export default function FiltersPanel() {
         <b>Filters</b>
         <span className="muted small">{matching.toLocaleString()} of {pop.length.toLocaleString()} satellites</span>
         <button className="btn ghost small" onClick={() => setFilters(DEFAULT_FILTERS)}>Reset</button>
+        <button className="panel-x" onClick={() => set({ leftOpen: false })} title="Close filters" aria-label="Close filters">✕</button>
       </div>
       <div className="panel-scroll">
         <div className="frow">

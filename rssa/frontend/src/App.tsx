@@ -8,6 +8,7 @@ import { CellPopup, FreshLegend } from './components/FreshLegend';
 import MapView from './components/MapView';
 import ResultsPanel from './components/ResultsPanel';
 import Timeline from './components/Timeline';
+import SpacePanel from './components/SpacePanel';
 import TopBar from './components/TopBar';
 
 /** Auth gate: the console only mounts (and starts fetching) once signed in. */
@@ -68,6 +69,7 @@ function Console() {
       <main className="center">
         <MapView />
         <FreshLegend />
+        <SpacePanel />
         <CellPopup />
         <button className="edge-toggle left" onClick={() => set({ leftOpen: !leftOpen })} title={leftOpen ? 'Hide filters' : 'Show filters'}>{leftOpen ? '‹' : '›'}</button>
         <button className="edge-toggle right" onClick={() => set({ rightOpen: !rightOpen })} title={rightOpen ? 'Hide results' : 'Show results'}>{rightOpen ? '›' : '‹'}</button>

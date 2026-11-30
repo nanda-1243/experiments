@@ -233,6 +233,7 @@ export default function ResultsPanel() {
         {selected.length > 0 && <button className="btn ghost small" onClick={() => set({ selected: [] })} title="Clear selection">✕ {selected.length} selected</button>}
         <button className="btn ghost small" disabled={!shown.length} onClick={() => exportRows('csv')}>CSV</button>
         <button className="btn ghost small" disabled={!shown.length} onClick={() => exportRows('json')}>JSON</button>
+        <button className="panel-x" onClick={() => set({ rightOpen: false })} title="Close results" aria-label="Close results">✕</button>
       </div>
       <div className="summary">
         {!aoi && <div className="empty-hint">Draw a polygon, box or drop a pin to find every satellite that could capture it.<br /><span className="muted small">The freshness map works without an area.</span></div>}
