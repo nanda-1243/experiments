@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { flyTo } from '../mapBridge';
+import { IconSearch } from '@tabler/icons-react';
 import { useStore } from '../store';
 
 interface Place {
@@ -159,36 +160,39 @@ export default function Omnibox() {
   };
 
   return (
-    <div className="omnibox" ref={boxRef} data-tour="search">
-      <span className="omni-ico" aria-hidden>⌕</span>
-      <input
-        ref={inputRef}
-        value={q}
-        placeholder="Search a place, lat, lon or satellite"
-        aria-label="Search a place, coordinates or a satellite"
-        onChange={(e) => {
-          setQ(e.target.value);
-          setOpen(true);
-        }}
-        onFocus={() => setOpen(true)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            setActive((a) => Math.min(hits.length - 1, a + 1));
-          } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            setActive((a) => Math.max(0, a - 1));
-          } else if (e.key === 'Enter' && hits[active]) {
-            void choose(hits[active]);
-          } else if (e.key === 'Escape') {
-            setOpen(false);
-            inputRef.current?.blur();
-          }
-        }}
-      />
-      {q && <button className="omni-clear" onClick={() => { setQ(''); inputRef.current?.focus(); }} aria-label="Clear search">✕</button>}
+    <div className="search-wrap omnibox" ref={boxRef} data-tour="search">
+      <div className="search glass" onClick={() => inputRef.current?.focus()}>
+        <IconSearch aria-hidden />
+        <input
+          ref={inputRef}
+          value={q}
+          placeholder="Search a place, lat, lon or satellite"
+          aria-label="Search a place, coordinates or a satellite"
+          autoComplete="off"
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              setActive((a) => Math.min(hits.length - 1, a + 1));
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              setActive((a) => Math.max(0, a - 1));
+            } else if (e.key === 'Enter' && hits[active]) {
+              void choose(hits[active]);
+            } else if (e.key === 'Escape') {
+              setOpen(false);
+              inputRef.current?.blur();
+            }
+          }}
+        />
+        {q ? <button className="omni-clear" onClick={(e) => { e.stopPropagation(); setQ(''); inputRef.current?.focus(); }} aria-label="Clear search">✕</button> : <kbd>/</kbd>}
+      </div>
       {open && q.trim() && (
-        <div className="omni-list" role="listbox">
+        <div className="omni-list glass" role="listbox">
           {hits.map((h, i) => (
             <button
               key={`${h.kind}-${h.label}-${i}`}

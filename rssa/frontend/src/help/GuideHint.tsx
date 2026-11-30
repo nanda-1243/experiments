@@ -36,11 +36,11 @@ export default function GuideHint() {
       msg = <>Freshness map: colours show how long ago each area could last be imaged (legend at the bottom right). <b>Click a hexagon</b> to see which satellites.</>;
     } else {
       step = '1';
-      msg = <><b>Pick a place</b>: type it in the search box, or press <b>📍 Pin</b> and click the map.</>;
+      msg = <><b>Pick a place</b>: type it in the search above, or use <b>Drop a pin</b> on the left rail and click the map.</>;
       actions = (
         <>
           <button className="btn small" onClick={() => set({ omniFocus: Date.now() })}>⌕ Search</button>
-          <button className="btn small" onClick={() => set({ drawMode: 'pin' })}>📍 Pin</button>
+          <button className="btn small" onClick={() => set({ drawMode: 'pin' })}>Drop a pin</button>
           <button className="btn small primary" onClick={() => startStory('quick')}>▶ 1-min tour</button>
         </>
       );
@@ -82,7 +82,7 @@ export default function GuideHint() {
   } else return null;
 
   return (
-    <div className="guide-hint" role="status">
+    <div className="guide-hint glass" role="status">
       <span className={`gh-step ${step === '!' ? 'err' : ''}`}>{step}</span>
       <span className="gh-msg">{msg}</span>
       {actions && <span className="gh-act">{actions}</span>}

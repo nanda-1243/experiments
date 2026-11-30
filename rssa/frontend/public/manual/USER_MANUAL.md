@@ -2,45 +2,57 @@
 
 **RSSA (reverse space situational awareness)** answers one question: *which satellites could image a place, and when?* Pick any place on Earth and RSSA checks the whole public satellite catalogue. It shows every opportunity, with how sharp the image could be and from what angle. It covers the coming hours and past dates.
 
-This manual is also inside the app: **? Guide → User manual**. Every chapter in *Guided stories* can be **played**: the app runs it for you on live data, with a cursor clicking the real controls.
+This manual is also inside the app: **Guide** (the **?** at the bottom of the left rail) **→ User manual**. Every chapter in *Guided stories* can be **played**: the app runs it for you on live data, with a cursor clicking the real controls.
 
-> **Fastest way to learn:** sign in, press **? Guide**, and play **Quick start** (1½ minutes).
+> **Fastest way to learn:** sign in, press **Guide** (the **?** on the left rail), and play **Quick start** (1½ minutes).
 
 ![The RSSA screen](img/overview.jpg)
 
 ## 1. The screen at a glance
 
+The map fills the screen. Everything else floats over it on frosted glass: two **icon rails** on the left and right edges, a **search pill** at the top and the **timeline** at the bottom. Panels open as glass popovers next to the rail button that opened them.
+
 | # | Part | What it is for |
 |---|---|---|
-| 1 | **Search box** | Find a place by name, type coordinates (`51.95, 4.1`), or find a satellite by name or NORAD number. |
-| 2 | **Area tools** | 📍 **Pin** (a circle with a radius), ▭ **Box**, ⬠ **Polygon**. The area is what you ask about. |
-| 3 | **View** | **2D** flat map, **3D** tilted map, **Globe**. |
-| 4 | **Layers** | **Satellites** (every satellite as a dot) and **▦ Freshness** (how recently each area could be imaged). |
-| 5 | **Display and Guide** | ⚙ **Display** for map style and options; **? Guide** for stories, this manual and the glossary. |
-| 6 | **Filters** (left) | Which satellites and which passes count: quick presets first, details below. |
-| 7 | **Results** (right) | The answer: **Satellites** (one row each) and **Passes** (one row per opportunity). |
-| 8 | **Map** | Your area, the satellites, tracks, swaths and lines of sight. The bar at the top always says **what to do next**. |
-| 9 | **Timeline** (bottom) | The time window searched. Each bar is a pass. The cyan line is the moment the map shows. |
+| 1 | **Search pill** | Find a place by name, type coordinates (`51.95, 4.1`), or find a satellite by name or NORAD number. Press **/** to jump into it. |
+| 2 | **Logo** | Shows the name of every icon (click again to hide; the choice is remembered). |
+| 3 | **Left rail: find** | Search · **Drop a pin** (a circle with a radius) · **Draw a box** · **Draw a polygon**. The area is what you ask about. |
+| 4 | **Left rail: refine** | **Filters** (an amber dot means they differ from the defaults) · Zoom to the area · Clear the area. |
+| 5 | **Left rail: help and settings** | **Guide** (stories, this manual, glossary) · **Display settings** · Sign out. |
+| 6 | **Right rail: results and layers** | **Results** (with the number of passes) · **Satellites layer** · **Freshness map** · Day / night shading. |
+| 7 | **Right rail: views and zoom** | **2D**, **3D**, **Globe**; zoom + / − with the zoom level at the bottom. |
+| 8 | **Area chip and hints** | Under the search: your area (with its radius, zoom-to and clear) and one line that always says **what to do next**. |
+| 9 | **Popovers** | Filters (left) and Results (right), Satellites layer and Display settings. Each closes with its ✕ or by clicking its rail button again. |
+| 10 | **Timeline** | The time window searched. Each bar is a pass. The cyan line is the moment the map shows. |
 
-The panels close with **✕** (top right of each) and come back with the small tabs on the map's left and right edges.
+### The rails
+
+The rails show icons only, so they are easy to learn:
+
+- **Move the pointer near a rail**: the icons near it grow like a dock and their **names appear**. The nearest icon slides out to meet the pointer, so you do not have to travel to the screen edge.
+- **Click the logo** (top of the left rail) to show every name at once; click again to hide them.
+- **Looking for something?** If the pointer moves up and down a rail, pauses on several icons, or goes from one rail to the other, RSSA notices you are searching and shows every name until you click.
+- **On a phone or tablet**: press and hold any rail icon for half a second to see all names.
+
+![The rails with every name shown](img/rails.jpg)
 
 ### The basic loop
 
-1. **Pick a place.** Search it or drop a 📍 Pin.
+1. **Pick a place.** Search it in the pill at the top, or press **Drop a pin** on the left rail and click the map.
 2. **See who passes.** The results list and the timeline fill with opportunities.
 3. **Inspect one.** Click a pass. The map jumps to that moment and shows the satellite, its line of sight and what it can reach. Double-click for every detail.
 
-The hint bar at the top of the map tells you which step you are on and offers buttons for the next one. You can switch it off in ⚙ Display.
+The hint under the search tells you which step you are on and offers buttons for the next one. You can switch it off in **Display settings**.
 
 ## 2. Signing in
 
-Open the app and enter your operator ID and passphrase. Sessions last 12 hours. Sign out with **⏻** at the right end of the top bar. The first time, a short **welcome** screen offers the 1-minute tour. You can bring it back from **? Guide → Guided stories**.
+Open the app and enter your operator ID and passphrase. Sessions last 12 hours. Sign out with the last button on the left rail. The first time, a short **welcome** screen offers the 1-minute tour. You can bring it back from **Guide → Guided stories** (the **?** on the left rail).
 
 ![Welcome screen](img/welcome.jpg)
 
 ## 3. Guided stories
 
-Each story is a storyboard: a real use case played on live data, step by step. In the app: **? Guide → Guided stories → ▶ Play** (or *Step by step* to advance yourself). While a story plays:
+Each story is a storyboard: a real use case played on live data, step by step. In the app: **Guide** (the **?** on the left rail) **→ Guided stories → ▶ Play** (or *Step by step* to advance yourself). The story's cursor drives the rails like your own pointer, so you also see them grow and name their icons. While a story plays:
 
 - **‹ Back / Next ›** move between steps. **⏸ Pause / ▶ Play** stops or resumes autoplay. The dots jump to any step.
 - **✕** (or Esc) stops the story and leaves the app as it is, so you can carry on from there.
@@ -55,14 +67,16 @@ The steps and screenshots below are the same storyboards. Your numbers will diff
 
 | Step | What happens | What to notice |
 |---|---|---|
-| 1 · Find the place | "Rotterdam" is typed in the search box and the first suggestion picked. | A place becomes your **area**: a 25 km circle. |
-| Your area | The cyan circle on the map. | Resize with **radius**, or use ▭ Box / ⬠ Polygon. **✕ Clear** removes it. |
-| 2 · Who can see it | The Results panel fills. | Satellites and passes are counted for the visible window (±12 h). |
+| The rails | The cursor glides along the left rail and clicks the logo. | Icons grow near the pointer; the logo shows every name. |
+| 1 · Find the place | "Rotterdam" is typed in the search pill and the first suggestion picked. | A place becomes your **area**: a 25 km circle. |
+| Your area | The cyan circle on the map. | Resize with **radius** in the area chip, or draw a box or polygon from the left rail. ✕ removes it. |
+| 2 · Who can see it | The Results popover opens. | Satellites and passes are counted for the visible window (±12 h). |
 | The timeline | Bars appear on the timeline. | Bar colour = sensor type. The cyan line is the moment shown. |
 | The passes | The **Passes** tab opens. | One row per opportunity, in time order. Click a header to sort. |
 | 3 · Inspect one | **Next** in the summary is clicked. | The map jumps to closest approach. Ring = satellite, white line = line of sight, pale band = reach. |
 | Every detail | The pass row is double-clicked. | Sensors, geometry, sky plot, orbit, TLE. |
 
+![The rails](img/quick-rails.jpg)
 ![Find the place](img/quick-02.jpg)
 ![Results](img/quick-04.jpg)
 ![Inspect a pass](img/quick-07.jpg)
@@ -73,8 +87,8 @@ The steps and screenshots below are the same storyboards. Your numbers will diff
 
 *Golden Gate Bridge · 1½ min · [▶ Play in the app](https://rssa-tau.vercel.app/?tour=sharp)*
 
-1. **Drop a pin.** Press 📍 **Pin**, type **2** in *radius* (a bridge-sized area), click the bridge.
-2. **Quick preset.** In Filters, **Sharp daytime photos** keeps optical and video sensors of 1 m or better, in daylight only.
+1. **Drop a pin.** Press **Drop a pin** on the left rail, type **2** in *radius* (in the chip under the search: a bridge-sized area), click the bridge.
+2. **Quick preset.** Open **Filters** (left rail): **Sharp daytime photos** keeps optical and video sensors of 1 m or better, in daylight only.
 3. **Effective resolution.** *Effective GSD* is what you really get on a pass. Looking sideways from far away blurs the image: a 0.3 m camera at 30° off-nadir gives about 0.45 m.
 4. **The answer.** The Passes tab and the summary's **Next** give the earliest opportunity.
 5. **See it.** The map shows the satellite, its line of sight, and day/night shading at that moment.
@@ -88,7 +102,7 @@ The steps and screenshots below are the same storyboards. Your numbers will diff
 
 *Suez Canal · 1½ min · [▶ Play in the app](https://rssa-tau.vercel.app/?tour=past)*
 
-1. **Draw a box.** Press ▭ **Box**, then press and drag across the area.
+1. **Draw a box.** Press **Draw a box** on the left rail, then press and drag across the area.
 2. **From / To.** At the left of the timeline, set *Search from* and *To* (UTC) to yesterday 00:00 → today 00:00. Press **Fit** to show that range on the timeline.
 3. **Results.** All of yesterday's opportunities. For past dates RSSA automatically uses **orbit data archived for those dates** (Space-Track), so the timing stays right weeks back. The first search of an old date may say it is fetching archives. Run it again a few seconds later.
 4. **Replay one.** Click **Latest** (or any row). The map, satellites and day/night shading move to that moment.
@@ -106,7 +120,7 @@ The steps and screenshots below are the same storyboards. Your numbers will diff
 1. **Coordinates.** Type `69.65, 18.96` in the search box and press Enter.
 2. **Optical first.** With **Sharp daytime photos** there are no passes in winter: the sun does not rise.
 3. **Radar.** With **Radar (SAR)** there are hundreds, at any hour. Radar works at night and through clouds.
-4. **Radar geometry.** Radar looks *sideways*. **Incidence** (20–45° is typical) and **look side** (left / right) change what the image looks like. Filter them under *Viewing angle & light → Radar only*.
+4. **Radar geometry.** Radar looks *sideways*. **Incidence** (20–45° is typical) and **look side** (left / right) change what the image looks like. Filter them under **Filters → Viewing angle & light → Radar only**.
 5. **A radar pass.** On the map, the strips beside the track show the radar's reach on each side.
 
 ![Optical: none](img/radar-03.jpg)
@@ -117,10 +131,10 @@ The steps and screenshots below are the same storyboards. Your numbers will diff
 
 *Europe and the Atlantic · 1½ min · [▶ Play in the app](https://rssa-tau.vercel.app/?tour=fresh)*
 
-1. **Turn it on.** Press **▦ Freshness** in the top bar. Hexagons colour the map: **green** = could have been imaged very recently, then yellow, orange, red = longer ago, grey = not in the last 72 h.
+1. **Turn it on.** Press **Freshness map** (the hexagons) on the right rail. Hexagons colour the map: **green** = could have been imaged very recently, then yellow, orange, red = longer ago, grey = not in the last 72 h.
 2. **Level of detail.** Hexagons get finer as you zoom in and coarser towards the horizon. *Coarse / normal / fine* in the legend sets the detail.
 3. **Which satellites?** Click a hexagon. The popup lists the satellites that last (and next) could image it. **Search here** makes it your area.
-4. **Until next.** Switch to **Until next** to see how long until the next chance, everywhere.
+4. **Until next.** Switch the legend to **Until next** to see how long until the next chance, everywhere.
 5. **Narrow it down.** The map follows the filters. With **Sharp daytime photos**, the night side turns red. Selecting satellites in the results limits the map to those.
 
 ![Freshness on](img/fresh-02.jpg)
@@ -134,7 +148,7 @@ The steps and screenshots below are the same storyboards. Your numbers will diff
 
 1. **Find it.** Type its name (or NORAD number) in the search box and pick the 🛰 suggestion. It is selected and the map flies to it.
 2. **Track and swath.** The ring is the satellite now. The line is its ground track over the timeline window. The pale band is where it could point its camera; the brighter strip is what it sees straight down.
-3. **Play time.** Press **▶** at the bottom. The speed menu goes from real time to 4 hours per second.
+3. **Play time.** Press **▶** on the timeline. The speed menu goes from real time to 4 hours per second.
 4. **Details.** Open its details for sensors, operator, orbit and orbit data.
 
 ![Selected satellite](img/follow-03.jpg)
@@ -145,17 +159,17 @@ The steps and screenshots below are the same storyboards. Your numbers will diff
 *Globe · 1 min · [▶ Play in the app](https://rssa-tau.vercel.app/?tour=space)*
 
 1. **Everything up there.** Each dot is a satellite at the playhead, about 17,000 of them, coloured by mission: green communications (Starlink …), gold Earth observation, red military / intelligence, blue navigation, violet stations and science, cyan unidentified.
-2. **Categories.** **Satellites** in the top bar opens the panel with a switch and a count per category.
+2. **Categories.** **Satellites layer** on the right rail opens the panel with a switch and a count per category.
 3. **Hide the crowd.** Without communications, the low-orbit shell, the navigation ring and the geostationary belt stand out.
 4. **Pick one.** Hover a dot for its name; click to select. A ring and a label mark it.
-5. **Views.** 2D, 3D and Globe. ⚙ Display sets the base map, altitude scale and labels.
+5. **Views.** 2D, 3D and Globe on the right rail. **Display settings** (left rail, bottom) sets the base map, altitude scale and labels.
 
 ![The whole catalogue](img/space-01.jpg)
 ![Categories](img/space-02.jpg)
 
 ## 4. Reference
 
-### Search box
+### Search pill
 
 - **Places** come from OpenStreetMap (Photon geocoder). Choosing one sets a 📍 area of the current radius around it and flies there.
 - **Coordinates:** `lat, lon` in decimal degrees, e.g. `-33.86, 151.21`.
@@ -166,39 +180,42 @@ The steps and screenshots below are the same storyboards. Your numbers will diff
 
 ### Areas
 
+All on the left rail:
+
 | Tool | How |
 |---|---|
-| 📍 **Pin** | Click the centre. **radius** (km) sets the size; 0 = a single point. Changing the radius updates the current pin. |
-| ▭ **Box** | Press and drag. |
-| ⬠ **Polygon** | Click each corner. Double-click, press Enter or click the first corner to finish. Backspace undoes a corner; Esc cancels. |
-| ⌖ | Zoom the map to the area. |
-| ✕ **Clear** | Remove the area. |
+| **Drop a pin** | Click the centre. **radius** (km, in the chip under the search) sets the size; 0 = a single point. Changing the radius updates the current pin. |
+| **Draw a box** | Press and drag. |
+| **Draw a polygon** | Click each corner. Double-click, press Enter or click the first corner to finish. Backspace undoes a corner; Esc cancels. |
+| **Zoom to the area** | Fit the map to the area. |
+| **Clear the area** | Remove it (the ✕ in the area chip does the same). |
 
-While drawing, a yellow bar explains the gesture and has a **Cancel** button.
+While drawing, the chip under the search explains the gesture and has a **Cancel** button.
 
 ### Views and display
 
-- **2D**: flat map. **3D**: tilted map, satellites at scaled altitude. **Globe**: whole Earth (the default).
-- ⚙ **Display**: base map (dark, light, streets, satellite imagery), day/night shading, names of selected satellites, **altitude scale** (default ×0.1 so the geostationary belt fits around the globe; 1 = true scale), and the "what to do next" hints.
+- Right rail: **2D** flat map, **3D** tilted map with satellites at scaled altitude, **Globe** (the default); **+ / −** zoom with the current zoom level.
+- **Display settings** (left rail, bottom): base map (dark, light, streets, satellite imagery), day/night shading, names of selected satellites, "what to do next" hints, **altitude scale** (default ×0.1 so the geostationary belt fits around the globe; 1 = true scale), and the age of the orbit data with a refresh button.
+- Bottom left: the **cursor position** (degrees and decimal) and the map scale.
 
 ### Satellites layer
 
-Every catalogued satellite as a dot at the playhead, coloured by category. Hover for name, NORAD number, category, altitude and operator; click to select (shift-click adds). The **Satellites** button opens the category panel. *Earth observation* dots follow your filters; the other categories have on/off switches. Selected satellites get a ring, a label, their ground track and swath.
+Every catalogued satellite as a dot at the playhead, coloured by category. Hover for name, NORAD number, category, altitude and operator; click to select (shift-click adds). **Satellites layer** on the right rail opens the category panel. *Earth observation* dots follow your filters; the other categories have on/off switches. Selected satellites get a ring, a label, their ground track and swath.
 
 Positions are computed in your browser from the latest orbit data, so the dots move smoothly when you play time. Selected satellites use the server's archived orbit data for the exact time, so they line up with tracks and passes on past dates too.
 
 ### Freshness map
 
-Press **▦ Freshness**. Then:
+Press **Freshness map** on the right rail. Then:
 
-- **Since last** / **Until next** switch between time since the last opportunity and time until the next one.
+- **Since last** / **Until next** (top of the legend) switch between time since the last opportunity and time until the next one.
 - The **legend** (bottom right) gives the colour steps and the share of the view in each. *Scale* picks automatic, minutes or hours steps. *Detail* picks coarse / normal / fine hexagons. Opacity is adjustable. ✕ turns the layer off.
 - Click a hexagon for its satellites; **Search here** makes it your area.
 - It counts only satellites that match the filters (or only the selected satellites, if any).
 
 ### Filters
 
-Start with a **quick preset**:
+Open **Filters** on the left rail. Start with a **quick preset**:
 
 | Preset | Keeps |
 |---|---|
@@ -226,6 +243,7 @@ Then refine. Every label with an ⓘ explains itself on hover or tap.
 
 ### Results
 
+- **Results** on the right rail opens this popover (it also opens by itself when you set an area). The number under its icon is the number of passes.
 - The **summary** shows the area size, window, number of passes, satellites checked, and the **Latest** and **Next** pass. Click those to jump to them.
 - **Satellites** tab: one row per satellite with next and last pass, best off-nadir, best effective resolution, sensors, country and more. Click a row to select the satellite (shift-click for several).
 - **Passes** tab: one row per opportunity: closest approach, satellite, sensor, duration, off-nadir, elevation, azimuth, incidence, look side, direction, sun elevation, local time, effective resolution, area coverage… Click a row to show it on the map.
@@ -246,8 +264,8 @@ Sensors (type, resolution, swath, field of regard or incidence, light needs), op
 
 ## 5. On a phone
 
-- The top bar scrolls sideways: search, area tools, views, layers, Display and Guide are all there.
-- Filters and Results open as sheets over the map from the edge tabs (‹ ›) or from the hint bar buttons. Close them with ✕.
+- The search pill is at the top; the rails sit on both edges below it. **Press and hold** any rail icon to see every name.
+- Popovers (Filters, Results, Satellites layer, Display settings) open full width over the map. Close them with ✕ or the rail button.
 - Stories play the same way; the caption sits at the top or bottom of the screen, away from what it explains.
 - Tap ⓘ for definitions, and tap a dot or hexagon instead of hovering.
 
@@ -339,7 +357,9 @@ Sensors (type, resolution, swath, field of regard or incidence, light needs), op
 
 **Does a pass mean an image was taken?** No. A pass means a satellite *could* have imaged the area: it was in reach, with the right light. Whether an image was actually taken depends on the operator's tasking.
 
-**How do I get rid of a panel or popup?** Every panel has **✕**. Popups close with ✕ or Esc. Stories stop with ✕ or Esc.
+**How do I get rid of a panel or popup?** Every popover has **✕**, and its rail button closes it again. Popups close with ✕ or Esc. Stories stop with ✕ or Esc.
+
+**What do the icons mean?** Move the pointer near a rail and the names appear, or click the logo to show them all (press and hold an icon on a phone).
 
 ## 8. Data, accuracy and privacy
 

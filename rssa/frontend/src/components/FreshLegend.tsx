@@ -25,13 +25,17 @@ export function FreshLegend() {
     return u === 'm' ? x / 60 : u === 'd' ? x * 24 : x;
   };
   return (
-    <div className={`legend ${open ? '' : 'closed'}`}>
+    <div className={`legend glass ${open ? '' : 'closed'}`}>
       <div className="legend-h" onClick={() => setOpen(!open)} role="button" title={open ? 'Collapse' : 'Expand'}>
         <b>{fresh.mode === 'last' ? 'Time since last capture' : 'Time until next capture'}</b>
         <span className="legend-tools">
           {fresh.loading ? <span className="spinner small" title="computing" /> : <span className="muted">{open ? '▾' : '▸'}</span>}
           <button className="panel-x" onClick={(e) => { e.stopPropagation(); setFresh({ enabled: false }); }} title="Turn the freshness layer off" aria-label="Close freshness">✕</button>
         </span>
+      </div>
+      <div className="seg small fresh-mode" role="group" aria-label="Freshness mode" data-tour="freshness">
+        <button data-tour="fresh-last" className={`btn small ${fresh.mode === 'last' ? 'on' : ''}`} onClick={() => setFresh({ mode: 'last' })} title="Time since the last capture opportunity">Since last</button>
+        <button data-tour="fresh-next" className={`btn small ${fresh.mode === 'next' ? 'on' : ''}`} onClick={() => setFresh({ mode: 'next' })} title="Time until the next capture opportunity">Until next</button>
       </div>
       {!open && (
         <div className="legend-strip">
@@ -131,7 +135,7 @@ export function CellPopup() {
   if (!q) return null;
   const left = Math.min(q.x + 12, window.innerWidth - 700);
   return (
-    <div className="cell-pop" style={{ left: Math.max(8, left), top: Math.max(8, q.y - 20) }}>
+    <div className="cell-pop glass" style={{ left: Math.max(8, left), top: Math.max(8, q.y - 20) }}>
       <div className="cell-pop-h">
         <b>Cell {q.h3}</b>
         {data && <span className="muted small"> · {fmtNum(data.area_km2, 0)} km² · {data.total_in_window} opportunities</span>}

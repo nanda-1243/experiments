@@ -4,6 +4,7 @@ import { latLngToCell } from 'h3-js';
 import { globeFitZoom, mapBridge } from '../mapBridge';
 import { passPasses, useStore } from '../store';
 import { DAY, fmtGsd, fmtRelative, fmtUtc } from '../util';
+import { dock } from '../dock/dock';
 import { aoiRect, mapRect, registerStories, type Ctx, type Story } from './engine';
 
 type S = ReturnType<typeof useStore.getState>;
@@ -76,15 +77,32 @@ const STORIES: Story[] = [
         dwell: 7000,
       },
       {
+        title: 'The rails',
+        target: '.rail.left',
+        text: 'Tools live on two glass **rails**. Move the pointer near one and the icons grow like a dock; the name of each appears next to it.\n\n**Left**: search, draw an area, filters, guide and settings. **Right**: results, map layers, views and zoom. The **logo** shows every name at once.',
+        run: async (c) => {
+          await c.point('[data-tour=search-btn]');
+          await c.point('[data-tour=polygon]');
+          await c.point('[data-tour=filters]');
+          await c.point('[data-tour=logo]');
+          dock.setTempLabels(true);
+          await c.sleep(300);
+        },
+        dwell: 10000,
+      },
+      {
         title: '1 · Find the place',
         target: '[data-tour=search]',
-        text: 'Type a place, coordinates ("51.95, 4.1") or a satellite name in the **search box** and pick a suggestion. A place becomes your **area**: a circle of 25 km around it.',
-        run: (c) => searchPlace(c, 'Rotterdam', 4.1, 51.95, 25, 7.4),
+        text: 'Type a place, coordinates ("51.95, 4.1") or a satellite name in the **search pill** at the top (or press **/**) and pick a suggestion. A place becomes your **area**: a circle of 25 km around it.',
+        run: async (c) => {
+          dock.setTempLabels(false);
+          await searchPlace(c, 'Rotterdam', 4.1, 51.95, 25, 7.4);
+        },
       },
       {
         title: 'Your area',
         target: () => aoiRect(30),
-        text: 'The cyan circle is the area searched. Change its size with **radius** in the top bar, or draw a **▭ Box** or **⬠ Polygon** instead. **✕ Clear** removes it.',
+        text: 'The cyan circle is the area searched. Change its size with **radius** in the chip under the search, or draw a **box** or **polygon** from the left rail. The chip’s ✕ (or the eraser on the rail) removes it.',
       },
       {
         title: '2 · Who can see it',
@@ -134,7 +152,7 @@ const STORIES: Story[] = [
       },
       {
         title: 'That is the whole loop',
-        text: '**Place → passes → inspect.** Everything else refines it: filters on the left, the time window at the bottom, the freshness map, the satellites layer.\n\nNext: try **"Next sharp daytime photo"** or open the **manual** from ? Guide.',
+        text: '**Place → passes → inspect.** Everything else refines it: **Filters** on the left rail, the time window at the bottom, the freshness map and satellites layer on the right rail.\n\nNext: try **"Next sharp daytime photo"**, or open the **manual** with the **?** at the bottom of the left rail.',
         run: async (c) => {
           c.set({ detailNorad: null });
           c.hideCursor();
@@ -164,7 +182,7 @@ const STORIES: Story[] = [
       {
         title: 'Drop a pin',
         target: '[data-tour=pin]',
-        text: 'Press **📍 Pin**, set the **radius** (2 km here: bridge-sized), then click the spot on the map.',
+        text: 'Press the **pin** on the left rail, set the **radius** in the chip under the search (2 km here: bridge-sized), then click the spot on the map.',
         run: async (c) => {
           await c.click('[data-tour=pin]');
           await c.waitForEl('[data-tour=radius] input', 2000);
@@ -177,9 +195,10 @@ const STORIES: Story[] = [
       {
         title: 'A quick preset',
         target: '[data-tour=presets]',
-        text: '**Quick presets** set the filters for common questions. **Sharp daytime photos** keeps optical and video satellites that resolve 1 m or better and only counts passes in daylight.',
+        text: '**Filters** (left rail) start with **quick presets** for common questions. **Sharp daytime photos** keeps optical and video satellites that resolve 1 m or better and only counts passes in daylight.',
         run: async (c) => {
-          await c.panel('left');
+          await c.click('[data-tour=filters]');
+          await c.waitForEl('[data-tour=presets]', 3000);
           await c.click('[data-tour=preset-sharp]');
         },
       },
@@ -241,7 +260,7 @@ const STORIES: Story[] = [
       {
         title: 'Draw a box',
         target: () => aoiRect(20),
-        text: 'Press **▭ Box**, then press and drag across the map. A **⬠ Polygon** works the same way: click its corners, double-click to finish.',
+        text: 'Press the **box** on the left rail, then press and drag across the map. The **polygon** works the same way: click its corners, double-click to finish.',
         run: async (c) => {
           await c.click('[data-tour=box]');
           await c.tapMap(32.2, 30.72);
@@ -389,7 +408,7 @@ const STORIES: Story[] = [
       {
         title: 'Turn it on',
         target: '.legend',
-        text: 'Press **▦ Freshness**. Green = could have been imaged very recently; yellow, orange, red = longer ago; grey = not within 72 h. The legend shows the exact steps for the current view.',
+        text: 'Press **Freshness map** (the hexagons) on the right rail. Green = could have been imaged very recently; yellow, orange, red = longer ago; grey = not within 72 h. The legend shows the exact steps for the current view.',
         run: async (c) => {
           await c.click('[data-tour=freshness-toggle]');
           await c.waitFor((s) => !!s.fresh.data && !s.fresh.loading, 40000);
@@ -428,7 +447,7 @@ const STORIES: Story[] = [
       {
         title: 'Until next',
         target: '[data-tour=freshness]',
-        text: '**Until next** flips the question: how long until the next opportunity, everywhere. Useful for planning.',
+        text: '**Until next** in the legend flips the question: how long until the next opportunity, everywhere. Useful for planning.',
         run: async (c) => {
           c.set({ cellQuery: null });
           await c.click('[data-tour=fresh-next]');
@@ -453,7 +472,7 @@ const STORIES: Story[] = [
       {
         title: 'Turn it off',
         target: '[data-tour=freshness-toggle]',
-        text: 'Press **▦ Freshness** again (or ✕ on the legend) to hide it. It is off by default because it is computed for the whole view.',
+        text: 'Press **Freshness map** again (or ✕ on the legend) to hide it. It is off by default because it is computed for the whole view.',
         run: async (c) => {
           await c.click('[data-tour=fresh-last]');
           c.filters({ ...useStore.getState().filters });
@@ -559,7 +578,7 @@ const STORIES: Story[] = [
       {
         title: 'Categories',
         target: '.space-panel',
-        text: '**Satellites** in the top bar opens this panel: switch categories on and off, with counts. Earth observation follows your filters.',
+        text: '**Satellites layer** on the right rail opens this panel: switch categories on and off, with counts. Earth observation follows your filters.',
         run: async (c) => {
           await c.click('[data-tour=sats]');
           await c.waitForEl('.space-panel', 2000);
@@ -596,17 +615,17 @@ const STORIES: Story[] = [
       {
         title: 'Views',
         target: '[data-tour=views]',
-        text: '**2D** is a flat map, **3D** tilts it with satellites at (scaled) altitude, **Globe** shows the whole Earth. ⚙ **Display** sets the base map, the altitude scale and labels.',
+        text: '**2D** is a flat map, **3D** tilts it with satellites at (scaled) altitude, **Globe** shows the whole Earth: all three on the right rail. **Display settings** (left rail, bottom) sets the base map, the altitude scale and labels.',
         run: async (c) => {
-          await c.click('[data-tour=views] button:nth-child(2)');
+          await c.click('[data-tour=view-3d]');
           await c.sleep(1800);
-          await c.click('[data-tour=views] button:nth-child(3)');
+          await c.click('[data-tour=view-globe]');
           await c.sleep(800);
         },
       },
       {
         title: 'Done',
-        text: 'Turn categories back on in **Satellites**, or switch the whole layer off there if you only need the search results.',
+        text: 'Turn categories back on in **Satellites layer**, or switch the whole layer off there if you only need the search results.',
         run: async (c) => {
           c.space({ cats: { eo: true, military: true, comms: true, nav: true, station: true, other: true } });
           c.hideCursor();

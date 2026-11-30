@@ -22,8 +22,8 @@ export default function Welcome() {
           scan it, when, and how well</b>, for the next hours or for dates in the past.
         </p>
         <ol className="wl-steps">
-          <li><b>Pick a place</b><span>Search it by name, or press 📍 Pin and click the map.</span></li>
-          <li><b>See who passes</b><span>The list on the right and the bars on the timeline are the opportunities.</span></li>
+          <li><b>Pick a place</b><span>Search it in the pill at the top, or use Drop a pin on the left rail and click the map.</span></li>
+          <li><b>See who passes</b><span>The Results panel (right) and the bars on the timeline are the opportunities.</span></li>
           <li><b>Inspect one</b><span>Click a pass: the map shows the satellite, its line of sight and what it can reach.</span></li>
         </ol>
         <div className="wl-actions">
@@ -31,7 +31,7 @@ export default function Welcome() {
           <button className="btn big" onClick={() => { close(); set({ help: { open: true, tab: 'stories', anchor: null } }); }}>All guided stories</button>
           <button className="btn ghost big" onClick={close}>Start exploring</button>
         </div>
-        <div className="wl-foot muted small">You can come back here any time with <b>? Guide</b> in the top bar.</div>
+        <div className="wl-foot muted small">Hover near the glass rails on the left and right: icons grow and show their names. The <b>?</b> at the bottom of the left rail brings this guide back.</div>
       </div>
     </div>
   );

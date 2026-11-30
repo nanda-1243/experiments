@@ -110,7 +110,7 @@ export default function FiltersPanel() {
   };
 
   return (
-    <aside className="panel left">
+    <aside className="panel left dock-pop side-left glass" aria-label="Filters">
       <div className="panel-h">
         <b>Filters</b>
         <span className="muted small" title="Satellites that match the filters, out of those searched">{matching.toLocaleString()} of {pop.length.toLocaleString()} match</span>

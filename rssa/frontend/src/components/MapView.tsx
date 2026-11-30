@@ -210,7 +210,6 @@ export default function MapView() {
     mapRef.current = map;
     mapBridge.map = map;
     if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = map;
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
@@ -264,6 +263,23 @@ export default function MapView() {
       if (useStore.getState().drawMode === 'polygon') {
         e.preventDefault();
         finishPolygon();
+      }
+    });
+    const fmtDeg = (v: number, pos: string, neg: string) => {
+      const a = Math.abs(v), d = Math.floor(a);
+      return `${d}° ${((a - d) * 60).toFixed(2).padStart(5, '0')}′ ${v >= 0 ? pos : neg}`;
+    };
+    map.on('mousemove', (e) => {
+      const el = document.getElementById('coords');
+      if (el) {
+        el.textContent = '';
+        const l1 = document.createElement('div');
+        l1.textContent = `${fmtDeg(e.lngLat.lat, 'N', 'S')}  ${fmtDeg(e.lngLat.lng, 'E', 'W')}`;
+        const l2 = document.createElement('div');
+        l2.className = 'sub';
+        l2.textContent = `${e.lngLat.lat.toFixed(4)}, ${e.lngLat.lng.toFixed(4)}`;
+        el.append(l1, l2);
+        el.classList.add('on');
       }
     });
     map.on('mousemove', (e) => {
@@ -1036,16 +1052,6 @@ export default function MapView() {
   return (
     <div className="map-wrap">
       <div ref={containerRef} className={`map ${view === 'globe' ? 'globe' : ''}`} />
-      {drawMode && (
-        <div className="draw-hint" role="status">
-          <span>
-            {drawMode === 'polygon' && <><b>Polygon:</b> click (tap) each corner · double-click, Enter or tap the first corner to finish · Backspace undoes a corner</>}
-            {drawMode === 'rectangle' && <><b>Box:</b> press and drag across the area</>}
-            {drawMode === 'pin' && <><b>Pin:</b> click (tap) the centre of your area · radius is set in the top bar</>}
-          </span>
-          <button className="btn small" onClick={() => set({ drawMode: null })}>Cancel</button>
-        </div>
-      )}
     </div>
   );
 }

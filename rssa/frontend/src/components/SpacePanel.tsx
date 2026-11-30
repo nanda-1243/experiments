@@ -31,7 +31,7 @@ export default function SpacePanel() {
   };
 
   return (
-    <div className="space-panel" role="dialog" aria-label="Space tracking">
+    <div className="space-panel dock-pop side-right glass" role="dialog" aria-label="Satellites layer">
       <div className="sp-h">
         <span>SPACE TRACKING</span>
         <button className="sp-link" onClick={() => setAll(!all)}>{all ? 'NONE' : 'ALL'}</button>

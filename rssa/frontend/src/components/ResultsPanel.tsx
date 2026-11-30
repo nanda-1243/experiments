@@ -223,7 +223,7 @@ export default function ResultsPanel() {
   const latest = useMemo(() => shown.filter((p) => p.tca < playhead).reduce<Pass | null>((a, p) => (!a || p.tca > a.tca ? p : a), null), [shown, playhead]);
 
   return (
-    <aside className="panel right">
+    <aside className="panel right dock-pop side-right glass" aria-label="Results">
       {detailNorad != null && <SatDetail norad={detailNorad} />}
       <div className="panel-h">
         <div className="tabs">
@@ -242,7 +242,7 @@ export default function ResultsPanel() {
             <b>No area yet.</b> Results appear here once you pick a place:
             <ol>
               <li><button className="linkish" onClick={() => set({ omniFocus: Date.now() })}>⌕ Search</button> a place, coordinates or satellite, or</li>
-              <li>press <button className="linkish" onClick={() => set({ drawMode: 'pin' })}>📍 Pin</button> and click the map (or draw a ▭ Box / ⬠ Polygon).</li>
+              <li><button className="linkish" onClick={() => set({ drawMode: 'pin' })}>drop a pin</button> and click the map (or draw a box or polygon from the left rail).</li>
             </ol>
             <button className="btn small primary" onClick={() => startStory('quick')}>▶ Show me how (1 min)</button>
           </div>

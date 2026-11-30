@@ -136,6 +136,8 @@ interface State {
   hints: boolean;
   /** bump to focus the search box */
   omniFocus: number;
+  /** display-settings popover (left rail) */
+  displayOpen: boolean;
   showLabels: boolean;
   mapZoom: number;
   mapBounds: [number, number, number, number] | null;
@@ -186,7 +188,6 @@ interface State {
 }
 
 const now = Math.floor(Date.now() / 1000);
-const wide = typeof window === 'undefined' || window.innerWidth >= 900;
 
 export const useStore = create<State>((set) => ({
   auth: null,
@@ -203,6 +204,7 @@ export const useStore = create<State>((set) => ({
   welcome: typeof window !== 'undefined' && prefs.get('rssa:welcome') !== 'seen',
   hints: typeof window !== 'undefined' && prefs.get('rssa:hints') !== 'off',
   omniFocus: 0,
+  displayOpen: false,
   space: { enabled: true, panel: false, cats: { eo: true, military: true, comms: true, nav: true, station: true, other: true } },
   showLabels: true,
   mapZoom: 1.6,
@@ -241,8 +243,8 @@ export const useStore = create<State>((set) => ({
   cellQuery: null,
 
   tab: 'sats',
-  leftOpen: wide,
-  rightOpen: wide,
+  leftOpen: false,
+  rightOpen: false,
 
   set: (p) => set(p),
   setFilters: (p) => set((s) => ({ filters: { ...s.filters, ...p } })),

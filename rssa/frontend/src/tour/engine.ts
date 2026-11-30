@@ -6,6 +6,7 @@
 // the part of the screen it talks about. Autoplay advances after a reading delay;
 // Back / Next / Pause are always available.
 import { create } from 'zustand';
+import { dock } from '../dock/dock';
 import { flyTo, mapBridge, screenOf } from '../mapBridge';
 import { DEFAULT_FILTERS, useStore, type Filters, type SpaceState } from '../store';
 import { circlePolygon, HOUR } from '../util';
@@ -140,11 +141,31 @@ function makeCtx(my: number): Ctx {
     await sleepRaw(ms);
     check();
   };
+  // the cursor glides (eased, slightly curved) and drives the dock rails like a real mouse
   const moveCursor = async (x: number, y: number) => {
-    const c = useTour.getState().cursor;
-    const far = Math.hypot(c.x - x, c.y - y);
-    useTour.setState({ cursor: { ...c, x, y, show: true } });
-    await sleep(c.show ? Math.min(900, 350 + far * 0.6) : 450);
+    const c0 = useTour.getState().cursor;
+    const sx = c0.show ? c0.x : x + 60, sy = c0.show ? c0.y : y + 40;
+    const far = Math.hypot(sx - x, sy - y);
+    const dur = c0.show ? Math.min(950, 380 + far * 0.6) : 450;
+    const bend = Math.min(60, far * 0.12);
+    const t0 = performance.now();
+    await new Promise<void>((resolve) => {
+      const step = () => {
+        if (my !== token) return resolve();
+        const u = Math.min(1, (performance.now() - t0) / dur);
+        const e = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+        const nx = sx + (x - sx) * e - Math.sin(Math.PI * e) * bend * 0.4;
+        const ny = sy + (y - sy) * e - Math.sin(Math.PI * e) * bend;
+        useTour.setState({ cursor: { ...useTour.getState().cursor, x: nx, y: ny, show: true } });
+        dock.setVirtual({ x: nx, y: ny });
+        if (u < 1) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+    check();
+    // let magnification settle, then aim at the element again (icons move as they grow)
+    await sleep(120);
   };
   const ripple = async () => {
     const c = useTour.getState().cursor;
@@ -159,6 +180,14 @@ function makeCtx(my: number): Ctx {
     await sleep(60);
     const r = el.getBoundingClientRect();
     await moveCursor(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2);
+    if ((el as HTMLElement).closest('.rail')) {
+      // a rail icon grows and moves under the pointer: home in on its live box
+      for (let k = 0; k < 2; k++) {
+        await sleep(160);
+        const b = el.getBoundingClientRect();
+        await moveCursor(b.left + b.width / 2, b.top + b.height / 2);
+      }
+    }
     return el;
   };
   const ctx: Ctx = {
@@ -263,8 +292,8 @@ function makeCtx(my: number): Ctx {
       let right = which === 'right' || which === 'both';
       if (phone && which === 'both') left = false;
       if (phone && left) right = false;
-      if (st.leftOpen !== left || st.rightOpen !== right) {
-        st.set({ leftOpen: left, rightOpen: right });
+      if (st.leftOpen !== left || st.rightOpen !== right || st.displayOpen || st.space.panel) {
+        st.set({ leftOpen: left, rightOpen: right, displayOpen: false, space: { ...st.space, panel: false } });
         await sleep(350);
       }
     },
@@ -276,16 +305,17 @@ function makeCtx(my: number): Ctx {
         aoi: null, drawMode: null, selected: [], activePass: null, hoverPass: null, detailNorad: null,
         classes: ['imaging'], filters: DEFAULT_FILTERS, searchFrom: null, searchTo: null, playing: false,
         playhead: now, viewStart: now - 12 * HOUR, viewEnd: now + 12 * HOUR, tab: 'sats', cellQuery: null,
-        welcome: false, help: { ...st.help, open: false },
+        welcome: false, help: { ...st.help, open: false }, displayOpen: false,
         fresh: { ...st.fresh, enabled: false, mode: 'last' },
         space: { enabled: true, panel: false, cats: { eo: true, military: true, comms: true, nav: true, station: true, other: true } },
         ...(o.view ? { view: o.view } : {}),
       });
-      await ctx.panel(o.panels ?? (isPhone() ? 'none' : 'both'));
+      await ctx.panel(o.panels ?? 'none');
       await sleep(400);
     },
     hideCursor() {
       useTour.setState({ cursor: { ...useTour.getState().cursor, show: false } });
+      dock.setVirtual(null);
     },
   };
   return ctx;
@@ -317,6 +347,7 @@ export function startStory(id: string, o: { autoplay?: boolean } = {}) {
 
 export function stopStory() {
   token++;
+  dock.setVirtual(null);
   useTour.setState({ story: null, busy: false, error: null, cursor: { ...useTour.getState().cursor, show: false } });
 }
 
