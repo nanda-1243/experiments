@@ -10,6 +10,12 @@ import ResultsPanel from './components/ResultsPanel';
 import Timeline from './components/Timeline';
 import SpacePanel from './components/SpacePanel';
 import TopBar from './components/TopBar';
+import GuideHint from './help/GuideHint';
+import HelpCenter from './help/HelpCenter';
+import Welcome from './help/Welcome';
+import { startStory } from './tour/engine';
+import TourPlayer from './tour/TourPlayer';
+import './tour/stories';
 
 /** Auth gate: the console only mounts (and starts fetching) once signed in. */
 export default function App() {
@@ -49,6 +55,21 @@ function Console() {
   const leftOpen = useStore((s) => s.leftOpen);
   const rightOpen = useStore((s) => s.rightOpen);
   const set = useStore((s) => s.set);
+  const ready = useStore((s) => s.satellites.length > 0);
+  useEffect(() => {
+    if (!ready) return;
+    const q = new URLSearchParams(window.location.search);
+    const tour = q.get('tour');
+    const help = q.get('help');
+    if (!tour && !help) return;
+    q.delete('tour');
+    q.delete('help');
+    window.history.replaceState(null, '', `${window.location.pathname}${q.toString() ? `?${q}` : ''}${window.location.hash}`);
+    if (tour) {
+      set({ welcome: false });
+      window.setTimeout(() => startStory(tour), 800);
+    } else if (help) set({ welcome: false, help: { open: true, tab: help === 'manual' ? 'manual' : help === 'glossary' ? 'glossary' : 'stories', anchor: null } });
+  }, [ready, set]);
   // Expose the toolbar / timeline heights so small-screen panels can sit between them.
   useEffect(() => {
     const top = document.querySelector('.topbar') as HTMLElement | null;
@@ -68,6 +89,7 @@ function Console() {
       {leftOpen && <FiltersPanel />}
       <main className="center">
         <MapView />
+        <GuideHint />
         <FreshLegend />
         <SpacePanel />
         <CellPopup />
@@ -76,6 +98,9 @@ function Console() {
       </main>
       {rightOpen && <ResultsPanel />}
       <Timeline />
+      <Welcome />
+      <HelpCenter />
+      <TourPlayer />
     </div>
   );
 }

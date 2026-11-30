@@ -12,6 +12,7 @@ type Pos = [number, number] | [number, number, number];
 import { getFreshAges } from '../freshness';
 import { DETAIL_MAX_CELLS, DETAIL_PX, selectTiles } from '../lod';
 import { positionAt, usePositions } from '../hooks';
+import { mapBridge } from '../mapBridge';
 import { effectiveThresholds, satPasses, sensorPasses, useStore, type Basemap } from '../store';
 import { categorize, snapAt, SPACE_COLOR, SPACE_LABEL, useSpaceSnapshot } from '../space';
 import { circlePolygon, FRESH_COLORS, FRESH_HORIZON_H, fmtDuration, fmtUtc, STALE_COLOR, TYPE_COLOR, TYPE_LABEL } from '../util';
@@ -120,6 +121,33 @@ function slerpLL(lon1: number, lat1: number, lon2: number, lat2: number, f: numb
   return [lon, Math.atan2(z, Math.hypot(x, y)) / D2R];
 }
 
+/**
+ * On the globe, flat layers (area, swaths, ground tracks) are drawn over the globe's depth
+ * buffer (they z-fight with its surface otherwise), so geometry on the far side must be
+ * dropped on the CPU. Returns a "visible from the camera" test (always true off the globe).
+ */
+function horizonTest(map: maplibregl.Map | null, globe: boolean): (lon: number, lat: number) => boolean {
+  if (!globe || !map) return () => true;
+  const tr = (map as unknown as { transform?: { isLocationOccluded?: (ll: maplibregl.LngLat) => boolean } }).transform;
+  if (tr && typeof tr.isLocationOccluded === 'function') {
+    return (lon, lat) => {
+      try {
+        return !tr.isLocationOccluded!(new maplibregl.LngLat(lon, lat));
+      } catch {
+        return true;
+      }
+    };
+  }
+  // fallback: angular distance from the view centre against the horizon (pitch ignored)
+  const c = map.getCenter();
+  const rpx = 128 * 2 ** map.getZoom();
+  const d = 1 + (1.5 * map.getContainer().clientHeight) / rpx;
+  const cosH = Math.cos(Math.acos(1 / d));
+  const D = Math.PI / 180;
+  const cx = Math.cos(c.lat * D) * Math.cos(c.lng * D), cy = Math.cos(c.lat * D) * Math.sin(c.lng * D), cz = Math.sin(c.lat * D);
+  return (lon, lat) => Math.cos(lat * D) * Math.cos(lon * D) * cx + Math.cos(lat * D) * Math.sin(lon * D) * cy + Math.sin(lat * D) * cz > cosH;
+}
+
 const esc = (x: string | null | undefined) =>
   String(x ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
@@ -139,7 +167,7 @@ export default function MapView() {
   const draftRef = useRef<Draft>({ pts: [], cursor: null, rectStart: null });
   const [draftVer, setDraftVer] = useState(0);
   const [activeTrack, setActiveTrack] = useState<Track | null>(null);
-  const [showNight, setShowNight] = useState(true);
+  const showNight = useStore((s) => s.showNight);
 
   const view = useStore((s) => s.view);
   const basemap = useStore((s) => s.basemap);
@@ -162,7 +190,8 @@ export default function MapView() {
   const set = useStore((s) => s.set);
   const positions = usePositions();
   const space = useStore((s) => s.space);
-  const zoomStep = useStore((s) => Math.round(s.mapZoom));
+  // bumps when the camera stops: the globe's far-side culling depends on it
+  const [camKey, setCamKey] = useState(0);
   const snap = useSpaceSnapshot(space.enabled);
   const cats = useMemo(() => categorize(satellites), [satellites]);
   const bump = () => setDraftVer((v) => v + 1);
@@ -179,6 +208,7 @@ export default function MapView() {
       canvasContextAttributes: { antialias: true },
     });
     mapRef.current = map;
+    mapBridge.map = map;
     if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = map;
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
@@ -193,6 +223,7 @@ export default function MapView() {
       set({ mapZoom: map.getZoom(), mapBounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] });
     };
     map.on('moveend', report);
+    map.on('moveend', () => setCamKey((k) => k + 1));
     map.on('load', report);
     // the style applies its own projection right after 'style.load': re-apply ours a tick later,
     // and make sure once the map has settled
@@ -306,6 +337,7 @@ export default function MapView() {
       window.removeEventListener('keydown', onKey);
       map.remove();
       mapRef.current = null;
+      if (mapBridge.map === map) mapBridge.map = null;
     };
   }, [set]);
 
@@ -508,8 +540,9 @@ export default function MapView() {
     const selColor = new Map<number, [number, number, number]>();
     selected.forEach((n, i) => selColor.set(n, SEL_COLORS[i % SEL_COLORS.length]));
     const globe = view === 'globe';
+    const vis = horizonTest(mapRef.current, globe);
     const stripPolys: { polygon: number[][]; color: [number, number, number, number] }[] = [];
-    const trackPaths: { path: number[][]; color: [number, number, number, number]; width: number }[] = [];
+    const trackPaths: { path: number[][]; color: [number, number, number, number]; width: number; ground: boolean }[] = [];
     const st = useStore.getState().filters;
     const addStrips = (tr: Track, color: [number, number, number], strong: boolean) => {
       const sat = satMap.get(tr.norad);
@@ -527,15 +560,15 @@ export default function MapView() {
           let run: number[] = [];
           const flush = () => {
             if (run.length >= 2) {
-              // On the globe, flat triangles a swath wide dip below the curved surface and get
-              // hidden by its depth buffer: split the strip into lanes ≤ ~150 km wide.
+              // On the globe, flat triangles a swath wide cut below the curved surface:
+              // split the strip into lanes ≤ ~150 km wide and densify along track.
               const c: [number, number, number, number] = [color[0], color[1], color[2], alpha];
               if (!globe) {
                 const left = run.map((i) => [A.lon[i], A.lat[i]]);
                 const right = run.map((i) => [B.lon[i], B.lat[i]]).reverse();
                 stripPolys.push({ polygon: [...left, ...right], color: c });
               } else {
-                // densify along track, then split across track: triangles ≤ ~150 km, lifted 1 km
+                // densify along track, then split across track: triangles ≤ ~150 km
                 const ea: [number, number][] = [];
                 const eb: [number, number][] = [];
                 let lanes = 1;
@@ -555,12 +588,9 @@ export default function MapView() {
                   }
                 }
                 lanes = Math.min(lanes, 24);
-                // lift above the globe mesh by ~2.5 px: depth precision scales with the view
-                const liftM = Math.min(30000, Math.max(300, (2.5 * 78271.5) / 2 ** zoomStep));
-                const lift = (p: [number, number]) => [p[0], p[1], liftM];
                 for (let k = 0; k < lanes; k++) {
-                  const left = ea.map((a, j) => lift(slerpLL(a[0], a[1], eb[j][0], eb[j][1], k / lanes)));
-                  const right = ea.map((a, j) => lift(slerpLL(a[0], a[1], eb[j][0], eb[j][1], (k + 1) / lanes))).reverse();
+                  const left = ea.map((a, j) => slerpLL(a[0], a[1], eb[j][0], eb[j][1], k / lanes));
+                  const right = ea.map((a, j) => slerpLL(a[0], a[1], eb[j][0], eb[j][1], (k + 1) / lanes)).reverse();
                   stripPolys.push({ polygon: [...left, ...right], color: c });
                 }
               }
@@ -570,9 +600,10 @@ export default function MapView() {
           for (let i = 0; i < n; i++) {
             const dark = sensor?.daylight && st.daylightOnly && tr.sun_el[i] < st.sunMin - 5;
             const jump = run.length && (Math.abs(A.lon[i] - A.lon[run[run.length - 1]]) > 90 || Math.abs(B.lon[i] - B.lon[run[run.length - 1]]) > 90 || Math.abs(A.lon[i] - B.lon[i]) > 90);
-            if (dark || jump) {
+            const hidden = globe && (!vis(A.lon[i], A.lat[i]) || !vis(B.lon[i], B.lat[i]));
+            if (dark || jump || hidden) {
               flush();
-              if (dark) continue;
+              if (dark || hidden) continue;
             }
             run.push(i);
             if (run.length >= 40) {
@@ -598,11 +629,12 @@ export default function MapView() {
           parts.push([]);
           orbit.push([]);
         }
-        parts[parts.length - 1].push(p);
+        if (vis(p[0], p[1])) parts[parts.length - 1].push(p);
+        else if (cur.length) parts.push([]);
         orbit[orbit.length - 1].push([tr.lon[i], tr.lat[i], zOf(tr.alt[i])]);
       }
-      for (const p of parts) if (p.length > 1) trackPaths.push({ path: p, color: [color[0], color[1], color[2], 170], width: 1.4 });
-      if (is3d) for (const p of orbit) if (p.length > 1) trackPaths.push({ path: p, color: [color[0], color[1], color[2], 230], width: 1.8 });
+      for (const p of parts) if (p.length > 1) trackPaths.push({ path: p, color: [color[0], color[1], color[2], 170], width: 1.4, ground: true });
+      if (is3d) for (const p of orbit) if (p.length > 1) trackPaths.push({ path: p, color: [color[0], color[1], color[2], 230], width: 1.8, ground: false });
     }
     if (activeTrack) {
       const color: [number, number, number] = [255, 255, 255];
@@ -614,12 +646,16 @@ export default function MapView() {
         if (cur.length && Math.abs(p[0] - cur[cur.length - 1][0]) > 180) parts.push([]);
         parts[parts.length - 1].push(p);
       }
-      for (const p of parts) if (p.length > 1) trackPaths.push({ path: p, color: [255, 255, 255, 255], width: 3 });
+      for (const p of parts) if (p.length > 1) trackPaths.push({ path: p, color: [255, 255, 255, 255], width: 3, ground: !is3d });
     }
     return { selColor, stripPolys, trackPaths };
-  }, [selected, tracks, activeTrack, satMap, filters, view, is3d, altScale, zoomStep]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected, tracks, activeTrack, satMap, filters, view, is3d, altScale, view === 'globe' ? camKey : 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const layers = useMemo(() => {
+    // flat layers: on the globe draw over its depth buffer (far side is culled on the CPU)
+    const onGlobe = view === 'globe';
+    const SURFACE = onGlobe ? { cullMode: 'none' as const, depthWriteEnabled: false, depthCompare: 'always' as const } : { cullMode: 'none' as const, depthWriteEnabled: false };
+    const visL = horizonTest(mapRef.current, onGlobe);
     const L: Layer[] = [];
     if (nightCanvas && view !== 'globe') {
       L.push(new BitmapLayer({
@@ -684,29 +720,35 @@ export default function MapView() {
         data: stripPolys,
         getPolygon: (d: { polygon: number[][] }) => d.polygon as Pos[],
         getFillColor: (d: { color: [number, number, number, number] }) => d.color,
-        parameters: { cullMode: 'none', depthWriteEnabled: false },
+        parameters: SURFACE,
         pickable: false,
       }));
     }
     if (trackPaths.length) {
-      L.push(new PathLayer({
-        id: 'tracks',
-        data: trackPaths,
-        getPath: (d: { path: number[][] }) => d.path as Pos[],
-        getColor: (d: { color: [number, number, number, number] }) => d.color,
-        getWidth: (d: { width: number }) => d.width,
-        widthUnits: 'pixels',
-        capRounded: true,
-        jointRounded: true,
-        pickable: false,
-      }));
+      for (const ground of [true, false]) {
+        const data = trackPaths.filter((d) => d.ground === ground);
+        if (!data.length) continue;
+        L.push(new PathLayer({
+          id: ground ? 'tracks' : 'orbits',
+          data,
+          getPath: (d: { path: number[][] }) => d.path as Pos[],
+          getColor: (d: { color: [number, number, number, number] }) => d.color,
+          getWidth: (d: { width: number }) => d.width,
+          widthUnits: 'pixels',
+          capRounded: true,
+          jointRounded: true,
+          pickable: false,
+          ...(ground ? { parameters: SURFACE } : {}),
+        }));
+      }
     }
 
     // ---- AOI
-    if (aoi) {
-      const ring = aoi.type === 'circle'
-        ? circlePolygon(aoi.center![0], aoi.center![1], Math.max(aoi.radius_km ?? 0, 0.3))
-        : [...aoi.coordinates!, aoi.coordinates![0]];
+    const aoiRing = aoi ? (aoi.type === 'circle'
+      ? circlePolygon(aoi.center![0], aoi.center![1], Math.max(aoi.radius_km ?? 0, 0.3))
+      : [...aoi.coordinates!, aoi.coordinates![0]]) : null;
+    if (aoi && aoiRing && aoiRing.some((q) => visL(q[0], q[1]))) {
+      const ring = aoiRing;
       L.push(new PolygonLayer({
         id: 'aoi',
         data: [{ polygon: ring }],
@@ -717,7 +759,7 @@ export default function MapView() {
         lineWidthUnits: 'pixels',
         stroked: true,
         filled: true,
-        parameters: { cullMode: 'none', depthWriteEnabled: false },
+        parameters: SURFACE,
       }));
       if (aoi.type === 'circle') {
         L.push(new ScatterplotLayer({
@@ -730,6 +772,7 @@ export default function MapView() {
           getLineColor: [8, 12, 20, 255],
           lineWidthMinPixels: 2,
           stroked: true,
+          parameters: SURFACE,
         }));
       }
     }
@@ -739,6 +782,7 @@ export default function MapView() {
       const path = [...d.pts, ...(d.cursor ? [d.cursor] : [])];
       L.push(new PathLayer({
         id: 'draft-path',
+        parameters: SURFACE,
         data: [{ path: d.pts.length >= 2 ? [...path, d.pts[0]] : path }],
         getPath: (x: { path: number[][] }) => x.path as Pos[],
         getColor: [250, 204, 21, 255],
@@ -748,6 +792,7 @@ export default function MapView() {
       }));
       L.push(new ScatterplotLayer({
         id: 'draft-pts',
+        parameters: SURFACE,
         data: d.pts,
         getPosition: (x: [number, number]) => x,
         getRadius: 4,
@@ -760,6 +805,7 @@ export default function MapView() {
       const [x1, y1] = d.cursor;
       L.push(new PolygonLayer({
         id: 'draft-rect',
+        parameters: SURFACE,
         data: [{ polygon: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]] }],
         getPolygon: (x: { polygon: number[][] }) => x.polygon as Pos[],
         getFillColor: [250, 204, 21, 40],
@@ -855,7 +901,7 @@ export default function MapView() {
           const lam = Math.asin(Math.min(1, (r / R) * Math.sin(eta))) - eta;
           reach = Math.max(reach, lam * R);
         }
-        if (reach > 0) foot.push({ polygon: circlePolygon(q.p[0], q.p[1], reach, 96), color: q.color });
+        if (reach > 0 && visL(q.p[0], q.p[1])) foot.push({ polygon: circlePolygon(q.p[0], q.p[1], reach, 96), color: q.color });
       }
       if (foot.length) {
         L.push(new PolygonLayer({
@@ -868,7 +914,7 @@ export default function MapView() {
           getLineColor: (x: { color: [number, number, number] }) => [x.color[0], x.color[1], x.color[2], 230],
           getLineWidth: 1.5,
           lineWidthUnits: 'pixels',
-          parameters: { cullMode: 'none', depthWriteEnabled: false },
+          parameters: SURFACE,
         }));
       }
       // soft glow + target reticle (ring) + bright core, OSIRIS style
@@ -949,7 +995,7 @@ export default function MapView() {
       }
     }
     return L;
-  }, [fresh, freshAges, selected, tracks, activeTrack, satMap, aoi, drawMode, draftVer, pass, positions, playhead, visibleNorads, filters, altScale, is3d, showLabels, nightCanvas, view, set, cloud, satellites, trackGeom]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fresh, freshAges, selected, tracks, activeTrack, satMap, aoi, drawMode, draftVer, pass, positions, playhead, visibleNorads, filters, altScale, is3d, showLabels, nightCanvas, view, set, cloud, satellites, trackGeom, view === 'globe' ? camKey : 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     overlayRef.current?.setProps({
@@ -990,14 +1036,14 @@ export default function MapView() {
   return (
     <div className="map-wrap">
       <div ref={containerRef} className={`map ${view === 'globe' ? 'globe' : ''}`} />
-      <label className="night-toggle" title="Day / night shading at the playhead">
-        <input type="checkbox" checked={showNight} onChange={(e) => setShowNight(e.target.checked)} /> Day/night
-      </label>
       {drawMode && (
-        <div className="draw-hint">
-          {drawMode === 'polygon' && 'Click to add vertices · double-click, Enter or click the first point to finish · Backspace undo · Esc cancel'}
-          {drawMode === 'rectangle' && 'Press and drag to draw a rectangle · Esc cancel'}
-          {drawMode === 'pin' && 'Click the map to drop a pin (radius set in the toolbar) · Esc cancel'}
+        <div className="draw-hint" role="status">
+          <span>
+            {drawMode === 'polygon' && <><b>Polygon:</b> click (tap) each corner · double-click, Enter or tap the first corner to finish · Backspace undoes a corner</>}
+            {drawMode === 'rectangle' && <><b>Box:</b> press and drag across the area</>}
+            {drawMode === 'pin' && <><b>Pin:</b> click (tap) the centre of your area · radius is set in the top bar</>}
+          </span>
+          <button className="btn small" onClick={() => set({ drawMode: null })}>Cancel</button>
         </div>
       )}
     </div>

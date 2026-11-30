@@ -44,7 +44,7 @@ export default function SpacePanel() {
       </button>
       <div className={space.enabled ? '' : 'sp-dim'}>
         {SPACE_CATS.map((c) => (
-          <button key={c.id} className={`sp-row ${space.cats[c.id] ? 'on' : ''}`} onClick={() => toggle(c.id)} title={c.hint} style={{ ['--c' as string]: rgb(c.color) }}>
+          <button key={c.id} data-cat={c.id} className={`sp-row ${space.cats[c.id] ? 'on' : ''}`} onClick={() => toggle(c.id)} title={c.hint} style={{ ['--c' as string]: rgb(c.color) }}>
             <i className="sw" />
             <span className="sp-l"><i className="sp-dot" />{c.label.toUpperCase()}</span>
             <span className="sp-n">

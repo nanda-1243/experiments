@@ -9,6 +9,19 @@ place, or how long until something next can.
 |---|---|---|---|
 | ![](docs/freshness-vhr.png) | ![](docs/lod-3d.png) | ![](docs/pass-detail.png) | ![](docs/globe-selected.png) |
 
+**New here?** Read the **[user manual](frontend/public/manual/USER_MANUAL.md)**. In the app, press **? Guide** to play
+seven guided stories on live data; a cursor clicks the real controls while captions explain each step:
+
+| Story | Place | Live link |
+|---|---|---|
+| Quick start: who can image this place? | Port of Rotterdam | [play](https://rssa-tau.vercel.app/?tour=quick) |
+| Next sharp daytime photo | Golden Gate Bridge | [play](https://rssa-tau.vercel.app/?tour=sharp) |
+| Who could have imaged it yesterday? | Suez Canal | [play](https://rssa-tau.vercel.app/?tour=past) |
+| Radar in the polar night | Tromsø | [play](https://rssa-tau.vercel.app/?tour=radar) |
+| How fresh is the coverage? | Europe | [play](https://rssa-tau.vercel.app/?tour=fresh) |
+| Follow one satellite | Sentinel-2A | [play](https://rssa-tau.vercel.app/?tour=follow) |
+| Space around Earth | the globe | [play](https://rssa-tau.vercel.app/?tour=space) |
+
 ## Quick start
 
 ```bash
@@ -104,7 +117,8 @@ Other CLI commands: `python -m rssa refresh` (download now), `python -m rssa imp
 
 | Where | What |
 |---|---|
-| Top bar | **2D / 3D / Globe**; basemap (dark, light, streets, Sentinel-2 imagery); **Polygon**, **Box**, **Pin + radius** (0 km = single point); `lat, lon ↵` to jump and drop a pin; ⌖ zoom to area; freshness on/off (off by default) and **Last / Next** mode; **Sats** opens the space-tracking panel; labels; altitude exaggeration (Alt×, default 0.1 so the GEO belt fits around the globe). |
+| Top bar | **Search** a place (OpenStreetMap via Photon), `lat, lon` or a satellite (name / NORAD); **Area**: 📍 Pin + radius (0 km = single point), ▭ Box, ⬠ Polygon, ⌖ zoom, ✕ clear; **2D / 3D / Globe**; **Satellites** opens the space-tracking panel; **▦ Freshness** (off by default) with *Since last / Until next*; ⚙ **Display** (base map, day/night, labels, altitude scale, hints); **? Guide** (stories, manual, glossary, shortcuts). |
+| Hint bar | One line at the top of the map that always says what to do next, with buttons for it (hide in ⚙ Display). |
 | Bottom timeline | Its visible window is the default search range. **Scroll or pinch to zoom**, drag to pan, drag the cyan playhead, click a pass bar to inspect it, double-click to zoom in. Play at 1× to 4 h/s. Lanes show passes by sensor type; shading shows night at the area. **From / To** (UTC) override the window for searches, including the past. |
 | Left panel | Population (catalogued imagers, unidentified payloads, comms, nav, …), sensor types, best and effective GSD, swath, spec confidence, off-nadir, elevation, daylight & sun elevation, SAR incidence, pass direction, look side, AOI coverage, duration, local solar time, element-set age, orbit regime and altitude, country, operator, constellation, text search. Everything except the population applies instantly. |
 | Right panel | **Satellites** (one row each: next/last pass relative to the playhead, best off-nadir, best effective GSD, …) and **Passes** (one row per opportunity, 35 columns). Sort (shift-click for multi-sort), choose columns, export CSV/JSON. Click selects, double-click opens full details: every sensor, orbit elements, TLE, element history, a sky plot of the pass and all its metrics. |

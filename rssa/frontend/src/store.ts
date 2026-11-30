@@ -87,6 +87,25 @@ export interface FreshState {
   error: string | null;
 }
 
+export type HelpTab = 'stories' | 'manual' | 'glossary' | 'keys';
+
+/** localStorage that never throws (private mode, blocked storage). */
+export const prefs = {
+  get(k: string): string | null {
+    try {
+      return window.localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set(k: string, v: string | null) {
+    try {
+      if (v == null) window.localStorage.removeItem(k);
+      else window.localStorage.setItem(k, v);
+    } catch { /* ignore */ }
+  },
+};
+
 export interface SpaceState {
   /** whole-catalogue layer on/off */
   enabled: boolean;
@@ -107,6 +126,16 @@ interface State {
   basemap: Basemap;
   altScale: number;
   space: SpaceState;
+  /** day/night shading on the map */
+  showNight: boolean;
+  /** help center drawer */
+  help: { open: boolean; tab: HelpTab; anchor: string | null };
+  /** first-run welcome card */
+  welcome: boolean;
+  /** "what to do next" hint bar */
+  hints: boolean;
+  /** bump to focus the search box */
+  omniFocus: number;
   showLabels: boolean;
   mapZoom: number;
   mapBounds: [number, number, number, number] | null;
@@ -169,6 +198,11 @@ export const useStore = create<State>((set) => ({
   view: 'globe',
   basemap: 'dark',
   altScale: 0.1,
+  showNight: true,
+  help: { open: false, tab: 'stories', anchor: null },
+  welcome: typeof window !== 'undefined' && prefs.get('rssa:welcome') !== 'seen',
+  hints: typeof window !== 'undefined' && prefs.get('rssa:hints') !== 'off',
+  omniFocus: 0,
   space: { enabled: true, panel: false, cats: { eo: true, military: true, comms: true, nav: true, station: true, other: true } },
   showLabels: true,
   mapZoom: 1.6,

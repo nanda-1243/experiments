@@ -286,40 +286,40 @@ export default function Timeline() {
   const span = viewEnd - viewStart;
 
   return (
-    <div className="timeline">
+    <div className="timeline" data-tour="timeline">
       <div className="tl-controls">
-        <div className="tl-group">
-          <span className="tl-label" title="Search range. Empty = the visible timeline window.">From</span>
+        <div className="tl-group" data-tour="from-to">
+          <span className="tl-label" title="Search range in UTC. Empty = search the visible timeline window.">Search from</span>
           <input type="datetime-local" value={toInputUtc(searchFrom)} onChange={(e) => set({ searchFrom: fromInputUtc(e.target.value) })} />
           <span className="tl-label">To</span>
           <input type="datetime-local" value={toInputUtc(searchTo)} onChange={(e) => set({ searchTo: fromInputUtc(e.target.value) })} />
           <span className="tl-utc">UTC</span>
           {(searchFrom != null || searchTo != null) ? (
             <>
-              <button className="btn ghost" title="Fit the timeline to the search range" onClick={() => {
+              <button className="btn ghost" data-tour="fit" title="Fit the timeline to the search range" onClick={() => {
                 const [a, b] = searchRange(useStore.getState());
                 setTimeWindow(a - (b - a) * 0.05, b + (b - a) * 0.05);
               }}>Fit</button>
-              <button className="btn ghost" title="Clear: search follows the timeline window" onClick={() => set({ searchFrom: null, searchTo: null })}>Use timeline</button>
+              <button className="btn ghost" data-tour="use-timeline" title="Clear From / To: search follows the visible timeline again" onClick={() => set({ searchFrom: null, searchTo: null })}>Use timeline</button>
             </>
           ) : (
-            <span className="muted small">searching the visible window</span>
+            <span className="muted small">empty = the visible window below</span>
           )}
         </div>
         <div className="tl-group">
-          <button className="btn icon" title="Step back one window" onClick={() => setTimeWindow(viewStart - span * 0.5, viewEnd - span * 0.5)}>⏪</button>
-          <button className={`btn icon ${playing ? 'on' : ''}`} title={playing ? 'Pause' : 'Play'} onClick={() => set({ playing: !playing })}>{playing ? '⏸' : '▶'}</button>
-          <button className="btn icon" title="Step forward one window" onClick={() => setTimeWindow(viewStart + span * 0.5, viewEnd + span * 0.5)}>⏩</button>
-          <select value={speed} onChange={(e) => set({ speed: Number(e.target.value) })} title="Playback speed">
+          <button className="btn icon" title="Move back half a window" onClick={() => setTimeWindow(viewStart - span * 0.5, viewEnd - span * 0.5)}>⏪</button>
+          <button data-tour="play" className={`btn icon ${playing ? 'on' : ''}`} title={playing ? 'Pause' : 'Play time forward'} onClick={() => set({ playing: !playing })}>{playing ? '⏸' : '▶'}</button>
+          <button className="btn icon" title="Move forward half a window" onClick={() => setTimeWindow(viewStart + span * 0.5, viewEnd + span * 0.5)}>⏩</button>
+          <select data-tour="speed" value={speed} onChange={(e) => set({ speed: Number(e.target.value) })} title="Playback speed (simulated time per real second)">
             {SPEEDS.map((s) => <option key={s} value={s}>{s < 60 ? `${s}×` : s < 3600 ? `${s / 60} min/s` : `${s / 3600} h/s`}</option>)}
           </select>
-          <button className="btn ghost" onClick={() => {
+          <button className="btn ghost" data-tour="now" title="Jump to the present" onClick={() => {
             const now = Date.now() / 1000;
             setTimeWindow(now - span / 2, now + span / 2);
             set({ playhead: now });
           }}>Now</button>
           {PRESETS.map(([l, s]) => (
-            <button key={l} className={`btn ghost small ${Math.abs(span - s) < s * 0.02 ? 'on' : ''}`} onClick={() => {
+            <button key={l} title={`Show (and search) ${l} around the playhead`} className={`btn ghost small ${Math.abs(span - s) < s * 0.02 ? 'on' : ''}`} onClick={() => {
               const c = useStore.getState().playhead;
               setTimeWindow(c - s / 2, c + s / 2);
             }}>{l}</button>
@@ -355,7 +355,7 @@ export default function Timeline() {
           </div>
         )}
       </div>
-      <div className="tl-hint muted small">Scroll / pinch to zoom · drag to pan · drag the cyan playhead · click a pass bar to inspect · double-click to zoom in</div>
+      <div className="tl-hint muted small">Each bar is a pass (colour = sensor type) · click one to inspect it · scroll / pinch to zoom time · drag to move · drag the cyan line to change the moment shown</div>
     </div>
   );
 }

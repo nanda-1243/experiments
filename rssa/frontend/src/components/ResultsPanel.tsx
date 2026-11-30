@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { createColumnHelper } from '@tanstack/react-table';
 import type { Pass, Satellite } from '../api';
 import { countryOf, passPasses, sensorPasses, useStore } from '../store';
+import { startStory } from '../tour/engine';
 import {
   compass, downloadText, fmtDuration, fmtGsd, fmtLst, fmtNum, fmtRelative, fmtUtc, rgb, toCsv, TYPE_COLOR, TYPE_LABEL,
 } from '../util';
@@ -226,17 +227,26 @@ export default function ResultsPanel() {
       {detailNorad != null && <SatDetail norad={detailNorad} />}
       <div className="panel-h">
         <div className="tabs">
-          <button className={`tab ${tab === 'sats' ? 'on' : ''}`} onClick={() => set({ tab: 'sats' })}>Satellites <span className="badge">{satRows.length}</span></button>
-          <button className={`tab ${tab === 'passes' ? 'on' : ''}`} onClick={() => set({ tab: 'passes' })}>Passes <span className="badge">{shown.length}</span></button>
+          <button data-tour="tab-sats" title="One row per satellite" className={`tab ${tab === 'sats' ? 'on' : ''}`} onClick={() => set({ tab: 'sats' })}>Satellites <span className="badge">{satRows.length}</span></button>
+          <button data-tour="tab-passes" title="One row per opportunity (pass), in time order" className={`tab ${tab === 'passes' ? 'on' : ''}`} onClick={() => set({ tab: 'passes' })}>Passes <span className="badge">{shown.length}</span></button>
         </div>
         <div className="spacer" />
         {selected.length > 0 && <button className="btn ghost small" onClick={() => set({ selected: [] })} title="Clear selection">✕ {selected.length} selected</button>}
-        <button className="btn ghost small" disabled={!shown.length} onClick={() => exportRows('csv')}>CSV</button>
-        <button className="btn ghost small" disabled={!shown.length} onClick={() => exportRows('json')}>JSON</button>
+        <button className="btn ghost small" disabled={!shown.length} onClick={() => exportRows('csv')} title="Download this table as CSV (spreadsheet)">CSV</button>
+        <button className="btn ghost small" disabled={!shown.length} onClick={() => exportRows('json')} title="Download this table as JSON">JSON</button>
         <button className="panel-x" onClick={() => set({ rightOpen: false })} title="Close results" aria-label="Close results">✕</button>
       </div>
       <div className="summary">
-        {!aoi && <div className="empty-hint">Draw a polygon, box or drop a pin to find every satellite that could capture it.<br /><span className="muted small">The freshness map works without an area.</span></div>}
+        {!aoi && (
+          <div className="empty-hint">
+            <b>No area yet.</b> Results appear here once you pick a place:
+            <ol>
+              <li><button className="linkish" onClick={() => set({ omniFocus: Date.now() })}>⌕ Search</button> a place, coordinates or satellite, or</li>
+              <li>press <button className="linkish" onClick={() => set({ drawMode: 'pin' })}>📍 Pin</button> and click the map (or draw a ▭ Box / ⬠ Polygon).</li>
+            </ol>
+            <button className="btn small primary" onClick={() => startStory('quick')}>▶ Show me how (1 min)</button>
+          </div>
+        )}
         {aoi && loading && <div className="loading"><span className="spinner" /> computing passes…</div>}
         {aoi && error && <div className="err">⚠ {error}</div>}
         {aoi && passesRes && !loading && (
@@ -245,8 +255,8 @@ export default function ResultsPanel() {
             <div><span className="muted">Window</span> {fmtDuration(passesRes.range[1] - passesRes.range[0])}</div>
             <div><span className="muted">Passes</span> {shown.length} / {passesRes.count}</div>
             <div><span className="muted">Checked</span> {passesRes.satellites_considered.toLocaleString()} sats · {passesRes.compute_ms} ms</div>
-            {latest && <div className="clickable" onClick={() => set({ activePass: latest.id, playhead: latest.tca })}><span className="muted">Latest</span> {latest.sat.name} {fmtRelative(latest.tca, playhead)}</div>}
-            {soonest && <div className="clickable" onClick={() => set({ activePass: soonest.id, playhead: soonest.tca })}><span className="muted">Next</span> {soonest.sat.name} {fmtRelative(soonest.tca, playhead)}</div>}
+            {latest && <div className="clickable" data-tour="latest-pass" title="Show the most recent pass before the playhead" onClick={() => set({ activePass: latest.id, playhead: latest.tca })}><span className="muted">Latest</span> {latest.sat.name} {fmtRelative(latest.tca, playhead)}</div>}
+            {soonest && <div className="clickable" data-tour="next-pass" title="Show the next pass after the playhead" onClick={() => set({ activePass: soonest.id, playhead: soonest.tca })}><span className="muted">Next</span> {soonest.sat.name} {fmtRelative(soonest.tca, playhead)}</div>}
           </div>
         )}
         {passesRes?.note && <div className="note">{passesRes.note}</div>}
@@ -281,7 +291,7 @@ export default function ResultsPanel() {
           empty={aoi ? (loading ? 'Computing…' : 'No pass matches the filters in this window') : 'No area selected'}
         />
       )}
-      <div className="panel-foot muted small">Click a row to select / inspect · double-click for full details · shift-click to multi-select</div>
+      <div className="panel-foot muted small">{tab === 'passes' ? 'Click a pass to show it on the map · double-click for full details' : 'Click a satellite to highlight its track and passes · double-click for full details · shift-click to pick several'}</div>
     </aside>
   );
 }
