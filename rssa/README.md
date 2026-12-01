@@ -9,18 +9,19 @@ place, or how long until something next can.
 |---|---|---|---|
 | ![](docs/freshness-vhr.png) | ![](docs/lod-3d.png) | ![](docs/pass-detail.png) | ![](docs/globe-selected.png) |
 
-**New here?** Read the **[user manual](frontend/public/manual/USER_MANUAL.md)**. In the app, press **? Guide** to play
-seven guided stories on live data; a cursor clicks the real controls while captions explain each step:
+**New here?** Read the **[user manual](frontend/public/manual/USER_MANUAL.md)**, flip through the
+**[storyboards](docs/STORYBOARDS.md)** or watch the **[story videos](docs/videos/)**. In the app, press **Guide** (the **?** on the
+left rail) to play seven guided stories on live data; a cursor clicks the real controls while captions explain each step:
 
-| Story | Place | Live link |
-|---|---|---|
-| Quick start: who can image this place? | Port of Rotterdam | [play](https://rssa-tau.vercel.app/?tour=quick) |
-| Next sharp daytime photo | Golden Gate Bridge | [play](https://rssa-tau.vercel.app/?tour=sharp) |
-| Who could have imaged it yesterday? | Suez Canal | [play](https://rssa-tau.vercel.app/?tour=past) |
-| Radar in the polar night | Tromsø | [play](https://rssa-tau.vercel.app/?tour=radar) |
-| How fresh is the coverage? | Europe | [play](https://rssa-tau.vercel.app/?tour=fresh) |
-| Follow one satellite | Sentinel-2A | [play](https://rssa-tau.vercel.app/?tour=follow) |
-| Space around Earth | the globe | [play](https://rssa-tau.vercel.app/?tour=space) |
+| Story | Place | Video | Live link |
+|---|---|---|---|
+| Quick start: who can image this place? | Port of Rotterdam | [watch](docs/videos/desktop-quick.mp4) · [phone](docs/videos/phone-quick.mp4) | [play](https://rssa-tau.vercel.app/?tour=quick) |
+| Next sharp daytime photo | Golden Gate Bridge | [watch](docs/videos/desktop-sharp.mp4) | [play](https://rssa-tau.vercel.app/?tour=sharp) |
+| Who could have imaged it yesterday? | Suez Canal | [watch](docs/videos/desktop-past.mp4) | [play](https://rssa-tau.vercel.app/?tour=past) |
+| Radar in the polar night | Tromsø | [watch](docs/videos/desktop-radar.mp4) | [play](https://rssa-tau.vercel.app/?tour=radar) |
+| How fresh is the coverage? | Europe | [watch](docs/videos/desktop-fresh.mp4) | [play](https://rssa-tau.vercel.app/?tour=fresh) |
+| Follow one satellite | Sentinel-2A | [watch](docs/videos/desktop-follow.mp4) | [play](https://rssa-tau.vercel.app/?tour=follow) |
+| Space around Earth | the globe | [watch](docs/videos/desktop-space.mp4) | [play](https://rssa-tau.vercel.app/?tour=space) |
 
 ## Quick start
 

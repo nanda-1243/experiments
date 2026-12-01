@@ -1,0 +1,4 @@
+# Documentation media is for GitHub readers; the container build does not need it.
+docs/videos
+docs/storyboards
+docs/*.png

@@ -151,10 +151,83 @@ satellites.
   dots follow the search filters; the other categories only have on/off switches.
 * **Globe rendering.** MapLibre leaves back-face culling on and resets the style's
   projection right after `style.load`, so the overlay disables culling for deck
-  layers and the view is re-applied a tick later. Swath strips are split into lanes
-  ≤ 150 km and densified along track, then lifted ~2.5 px so the globe's depth buffer
-  does not hide them; footprints are outlines only on the globe. Altitudes are scaled
-  by Alt× (default 0.1, so the GEO belt sits at ≈1.56 Earth radii).
+  layers and the view is re-applied a tick later. Flat layers (area, swath strips,
+  ground tracks, footprints) z-fight with the globe surface at city zoom, so on the
+  globe they are drawn over its depth buffer (`depthCompare: 'always'`) and anything
+  on the far side is culled on the CPU with MapLibre's `isLocationOccluded`
+  (recomputed when the camera stops). Strips are also split into lanes ≤ 150 km and
+  densified along track so their triangles follow the curvature; footprints are
+  outlines only on the globe. Altitudes are scaled by Alt× (default 0.1, so the GEO
+  belt sits at ≈1.56 Earth radii).
+
+## Interface: Glass Dock Rails
+
+The map fills the screen; every control floats over it on frosted glass
+(`rgba(18,24,34,.62)`, `blur(18px) saturate(160%)`), following the glass-dock-rails
+pattern: no sidebars and no top bar.
+
+* **Rails** (`components/Rails.tsx`). Left: logo (show all labels) · search, pin,
+  box, polygon · filters, zoom to area, clear area · (spacer) · guide, display
+  settings, sign out. Right: results (pass count under the icon), satellites layer,
+  freshness, day/night · 2D, 3D, globe · (spacer) · zoom group (not magnified).
+  Rails stop above the timeline bar. Buttons stay in the DOM when unavailable
+  (dimmed) so rest positions do not jump.
+* **Dock controller** (`dock/dock.ts`), one `requestAnimationFrame` tick writing
+  transforms only, from rest positions measured once (start, resize, when React
+  changes a rail):
+  * Gaussian magnification (×1.72 under the pointer, σ = 44 px) over each rail's items
+    as one list, laid out per segment (groups split by the spacer), anchored so the
+    rest point under the pointer stays under it, pushed off walls (logo, corner
+    widget, rail ends) with a drift correction that re-centres the wave on the icon
+    really under the pointer;
+  * slide-out: within 100 px the nearest icon travels to the pointer, farther ones
+    lean out and fade;
+  * labels in their own layer: around the pointer always; all of them when the logo
+    is on (saved in localStorage) or while the pointer is *hunting*. Hunting is a
+    port of hoverIntent polling (100 ms, < 7 px = stopped) plus direction reversals
+    along the rail (MacKenzie et al., CHI 2001): 2 reversals, 3 looks, 1 + 2, 1.8 s
+    moving near a rail, or a real look at one rail followed by the other. Any click
+    resets it; labels hold while the pointer stays near a rail. Touch: a 450 ms
+    long-press shows all labels and swallows the click that follows.
+  * Over popovers, the search list, the guide and the story card the rails ignore
+    the pointer; labels on a side with an open popover are hidden.
+* **Search pill** (top centre, `/`), and under it the **area chip** (radius, zoom-to,
+  clear, or the drawing instructions with Cancel) and the **next-step hint**, centred
+  in the space the open popovers leave.
+* **Popovers**: Filters and Display (left), Results and Satellites layer (right),
+  66 px from their rail, one per side; on screens < 900 px they open full width over
+  the rails. Results opens by itself when an area is set (desktop) and when details
+  are requested.
+* **Bottom**: the timeline is a glass bar; above it the cursor-coordinates chip and
+  scale (left), the freshness legend (right) and the toast.
+* **Phones** (deliberate difference from the pattern's letterboxed desktop stage):
+  the app stays full-screen and interactive; rails sit under the search pill, there
+  is no hover so magnification does not run, and long-press shows the names.
+* Inter (bundled via @fontsource) and Tabler Icons; one blue accent `#2f7bf6`.
+
+## Guided stories, manual and help
+
+* **Story player** (`tour/engine.ts`, `tour/TourPlayer.tsx`). A story is a list of
+  steps; each step runs actions on the live UI through a small context (`click`,
+  `dblclick`, `type`, `tapMap`, `fly`, `waitFor`, `panel`, `reset` …), then shows a
+  caption card with a spotlight on its target. An eased, slightly curved cursor moves
+  to every control before clicking it and, on devices with hover, is fed to the dock
+  as a virtual pointer, so stories show the rails magnifying and naming icons.
+  Autoplay waits a reading time based on the caption length; Back / Next / Pause,
+  keyboard (← → Space Esc), and a step can be jumped to from its dot. Stopping keeps
+  the app as it is. Deep links `?tour=<id>`; automation handle `window.__rssaTour`.
+* **Stories** (`tour/stories.ts`): quick start (Rotterdam), next sharp daytime photo
+  (Golden Gate), yesterday's passes (Suez Canal), radar in the polar night (Tromsø),
+  freshness map, follow one satellite (Sentinel-2A), space around Earth. Captions
+  read the live state (counts, the next pass, its geometry).
+* **Manual**: one Markdown file (`frontend/public/manual/USER_MANUAL.md`) rendered in
+  the app (Guide → User manual, with a table of contents and play links) and on
+  GitHub. Its screenshots and the storyboards (`docs/STORYBOARDS.md`) are captured by
+  playing the stories (`tools/docs`), so they stay in step with the interface.
+* **Help in place**: a welcome card on first sign-in; the next-step hint (pick a place
+  → N passes, show the next one → inspect / details / replay); ⓘ tips and the
+  glossary from one source (`help/glossary.ts`); quick presets in the filters;
+  friendly empty states; shortcuts `?` and `/`.
 
 ## Performance (4-core container, 1,134 imaging satellites)
 
